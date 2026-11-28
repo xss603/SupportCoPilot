@@ -48,6 +48,8 @@ services:
     networks:
       - backend_internal
       - app_edge
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       postgres:
         condition: service_healthy
@@ -101,6 +103,8 @@ services:
     networks:
       - backend_internal
       - app_edge
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     command: ["arq", "app.tasks.worker.WorkerSettings"]
     depends_on:
       postgres:
