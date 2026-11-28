@@ -1,6 +1,5 @@
 import fs from 'fs';
 import path from 'path';
-import { config } from '../config.js';
 
 export interface RunbookDoc {
   filename: string;
@@ -41,8 +40,10 @@ export class RunbookSearcher {
    */
   async searchRelevantContext(query: string, maxResults = 3): Promise<string> {
     this.loadRunbooks(); // Refresh on search to pick up dynamic changes
+    const docsApiUrl = process.env.DOCS_API_URL;
+    const docsApiToken = process.env.DOCS_API_TOKEN;
 
-    if (this.cachedRunbooks.length === 0 && !config.DOCS_API_URL) {
+    if (this.cachedRunbooks.length === 0 && !docsApiUrl) {
       return 'No internal runbooks found in ./runbooks and no DOCS_API_URL configured.';
     }
 
@@ -78,13 +79,13 @@ export class RunbookSearcher {
     }
 
     // Optionally query external Docs API if configured
-    if (config.DOCS_API_URL) {
+    if (docsApiUrl) {
       try {
-        const url = new URL(config.DOCS_API_URL);
+        const url = new URL(docsApiUrl);
         url.searchParams.set('q', query.slice(0, 150));
         const res = await fetch(url.toString(), {
           headers: {
-            Authorization: `Bearer ${config.DOCS_API_TOKEN || ''}`,
+            Authorization: `Bearer ${docsApiToken || ''}`,
             Accept: 'application/json',
           },
         });

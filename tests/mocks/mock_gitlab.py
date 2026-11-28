@@ -340,6 +340,13 @@ def create_app() -> FastAPI:
                     "method": request.method,
                     "path": request.url.path,
                     "query": dict(request.query_params),
+                    # Record the auth header so acceptance tests can prove which
+                    # GitLab token (read vs write) authenticated each call.
+                    "private_token": (
+                        request.headers.get("PRIVATE-TOKEN")
+                        or request.headers.get("private-token")
+                        or request.headers.get("Authorization")
+                    ),
                 }
             )
             delay_ms = int(state["timeout"]["delay_ms"])
@@ -889,6 +896,10 @@ def create_app() -> FastAPI:
             "notes": {
                 f"{pid}:{iid}": note_list
                 for (pid, iid), note_list in sorted(state["notes"].items())
+                # Only expose issues that actually have notes: an empty bucket is
+                # created as soon as an issue exists, and counting key presence
+                # must reflect real comments, not issue creation.
+                if note_list
             },
             "labels": state["labels"],
             "rate_limit": state["rate_limit"],

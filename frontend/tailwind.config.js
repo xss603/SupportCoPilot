@@ -1,38 +1,115 @@
 /** @type {import('tailwindcss').Config} */
+const c = (v) => `rgb(var(${v}) / <alpha-value>)`;
+
 export default {
-  content: [
-    "./index.html",
-    "./src/**/*.{js,ts,jsx,tsx}",
-  ],
+  content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
   darkMode: 'class',
   theme: {
     extend: {
       colors: {
-        background: '#f5f7fb',
-        surface: {
-          50: '#f1f5f9',
-          100: '#ffffff',
-          200: '#ffffff',
-          300: '#f8fafc',
-          DEFAULT: '#ffffff',
+        background: c('--bg'),
+        panel: c('--panel'),
+        elevated: c('--elevated'),
+        muted: c('--muted'),
+        border: c('--border'),
+        'border-strong': c('--border-strong'),
+        fg: c('--fg'),
+        'fg-muted': c('--fg-muted'),
+        'fg-subtle': c('--fg-subtle'),
+        accent: {
+          DEFAULT: c('--accent'),
+          soft: c('--accent-soft'),
+          fg: c('--accent-fg'),
         },
-        border: '#e2e8f0',
-        brand: {
-          50: '#ecfdf5',
-          500: '#10b981',
-          600: '#059669',
-          accent: '#6366f1',
-        }
+        success: { DEFAULT: c('--success'), soft: c('--success-soft') },
+        warning: { DEFAULT: c('--warning'), soft: c('--warning-soft') },
+        danger: { DEFAULT: c('--danger'), soft: c('--danger-soft') },
+        info: { DEFAULT: c('--info'), soft: c('--info-soft') },
+        // BankDash fintech accent ramp
+        pink: { DEFAULT: c('--pink'), soft: c('--pink-soft') },
+        teal: { DEFAULT: c('--teal'), soft: c('--teal-soft') },
+        violet: { DEFAULT: c('--violet'), soft: c('--violet-soft') },
+        sidebar: {
+          DEFAULT: c('--sidebar'),
+          elevated: c('--sidebar-elevated'),
+          border: c('--sidebar-border'),
+          fg: c('--sidebar-fg'),
+          muted: c('--sidebar-fg-muted'),
+          accent: c('--sidebar-accent'),
+          active: c('--sidebar-active'),
+          ring: c('--sidebar-ring'),
+        },
+        // BankDash specific color tokens
+        bankdash: {
+          blue: '#2D60FF',
+          navy: '#343C6A',
+          muted: '#718EBF',
+          subtle: '#8BA3CB',
+          border: '#E6EFF5',
+          bg: '#F5F7FA',
+          softBlue: '#E7EDFF',
+          yellow: '#FEAA09',
+          softYellow: '#FFF5D9',
+          teal: '#16DBAA',
+          softTeal: '#DCFAF8',
+          pink: '#FE5C73',
+          softPink: '#FFE0EB',
+          purple: '#855CF8',
+          softPurple: '#F1ECFE',
+        },
+        // Chart/severity ramp
+        'sev-p1': c('--danger'),
+        'sev-p2': c('--warning'),
+        'sev-p3': c('--info'),
+        'sev-p4': c('--teal'),
+        // Legacy aliases
+        surface: {
+          DEFAULT: c('--panel'),
+          50: c('--muted'),
+          100: c('--panel'),
+          200: c('--elevated'),
+          300: c('--muted'),
+        },
+        brand: { 500: c('--accent'), 600: c('--accent'), accent: c('--accent') },
       },
       boxShadow: {
-        card: '0 1px 2px rgba(15,23,42,0.04), 0 1px 3px rgba(15,23,42,0.06)',
-        pop: '0 10px 30px -8px rgba(15,23,42,0.18)',
+        card: '0 4px 18px -2px rgba(113, 142, 191, 0.08), 0 2px 6px -1px rgba(113, 142, 191, 0.04)',
+        'card-hover': '0 10px 28px -4px rgba(113, 142, 191, 0.16)',
+        pop: '0 20px 48px -10px rgba(52, 60, 106, 0.16)',
+        glow: '0 0 0 3px rgba(45, 96, 255, 0.22)',
+        rail: '1px 0 0 rgb(var(--sidebar-border))',
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-        mono: ['JetBrains Mono', 'Menlo', 'Monaco', 'Courier New', 'monospace'],
-      }
+        sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
+        mono: ['JetBrains Mono', 'SFMono-Regular', 'Menlo', 'Monaco', 'monospace'],
+      },
+      borderRadius: {
+        none: '0px',
+        sm: '6px',
+        DEFAULT: '10px',
+        md: '12px',
+        lg: '16px',
+        xl: '20px',
+        '2xl': '24px',
+        '3xl': '28px',
+        card: '24px',
+        full: '9999px',
+      },
+      keyframes: {
+        'fade-in': { from: { opacity: 0, transform: 'translateY(4px)' }, to: { opacity: 1, transform: 'none' } },
+        'fade-in-fast': { from: { opacity: 0 }, to: { opacity: 1 } },
+        'scale-in': { from: { opacity: 0, transform: 'scale(.97)' }, to: { opacity: 1, transform: 'none' } },
+        shimmer: { '100%': { transform: 'translateX(100%)' } },
+        'pulse-ring': { '0%': { boxShadow: '0 0 0 0 rgb(var(--success) / .5)' }, '70%': { boxShadow: '0 0 0 6px rgb(var(--success) / 0)' }, '100%': { boxShadow: '0 0 0 0 rgb(var(--success) / 0)' } },
+      },
+      animation: {
+        'fade-in': 'fade-in .22s ease-out both',
+        'fade-in-fast': 'fade-in-fast .15s ease-out both',
+        'scale-in': 'scale-in .16s ease-out both',
+        shimmer: 'shimmer 1.6s infinite',
+        'pulse-ring': 'pulse-ring 1.8s infinite',
+      },
     },
   },
   plugins: [],
-}
+};

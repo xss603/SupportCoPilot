@@ -12,7 +12,7 @@
           "Auth & RBAC"
         ],
         "summary": "Login",
-        "description": "Authenticate reviewer or admin user and issue a JWT bearer token.",
+        "description": "Authenticate a reviewer/admin user and issue a signed JWT + HttpOnly cookie.",
         "operationId": "login_api_v1_auth_login_post",
         "requestBody": {
           "content": {
@@ -81,7 +81,7 @@
           "Webhooks"
         ],
         "summary": "Gitlab Webhook Listener",
-        "description": "Receives incoming GitLab Issue & Note webhook events, validates X-Gitlab-Token\nin constant time, enforces idempotency, upserts issues/notes, and queues async triage.",
+        "description": "Receives incoming GitLab Issue & Note webhook events, validates X-Gitlab-Token\nin constant time, enforces idempotency (X-Gitlab-Event-UUID + SHA-256 body\ndigest), upserts issues/notes, and queues async triage.",
         "operationId": "gitlab_webhook_listener_api_v1_webhooks_gitlab_post",
         "parameters": [
           {
@@ -157,6 +157,77 @@
         }
       }
     },
+    "/api/v1/issues/sync": {
+      "post": {
+        "tags": [
+          "Issues & Workbench"
+        ],
+        "summary": "Sync Issues From Gitlab",
+        "description": "Manual pull: fetch open GitLab issues, ingest new ones and triage them in the background.",
+        "operationId": "sync_issues_from_gitlab_api_v1_issues_sync_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "project_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "GitLab project ID/path; defaults to GITLAB_DEFAULT_PROJECT_ID",
+              "title": "Project Id"
+            },
+            "description": "GitLab project ID/path; defaults to GITLAB_DEFAULT_PROJECT_ID"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "Maximum number of open GitLab issues to fetch",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Maximum number of open GitLab issues to fetch"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncIssuesResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/issues": {
       "get": {
         "tags": [
@@ -165,6 +236,11 @@
         "summary": "List Issues",
         "description": "List issues for the Triage Queue table with rich search and filtering.",
         "operationId": "list_issues_api_v1_issues_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "status",
@@ -311,6 +387,11 @@
         "summary": "Get Issue Detail",
         "description": "Fetches complete issue detail for the Split-Pane Workbench:\noriginal description, notes, SLA countdown, AI classification, citations, duplicates, and proposed actions.",
         "operationId": "get_issue_detail_api_v1_issues__issue_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "issue_id",
@@ -355,6 +436,11 @@
         "summary": "Approve Issue Actions",
         "description": "Approve & Execute proposed actions (posting draft comment, updating GitLab labels, or escalating).",
         "operationId": "approve_issue_actions_api_v1_issues__issue_id__approve_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "issue_id",
@@ -409,6 +495,11 @@
         "summary": "Reject Issue Triage",
         "description": "Rejects the AI proposal and flags the issue for manual human resolution.",
         "operationId": "reject_issue_triage_api_v1_issues__issue_id__reject_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "issue_id",
@@ -468,8 +559,13 @@
           "Issues & Workbench"
         ],
         "summary": "Clone Issue",
-        "description": "Clones or escalates an issue to a downstream project with prefilled templates and backlinks.",
+        "description": "Clones or escalates an issue to a downstream project with prefilled templates and backlinks.\n\n``execute_immediately=True`` performs the GitLab write now; otherwise a DRAFT\n``clone_issue`` ProposedAction is queued so it is only written after a human\napproves the workbench action (destructive cross-repo writes stay gated).",
         "operationId": "clone_issue_api_v1_issues__issue_id__clone_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "issue_id",
@@ -524,6 +620,11 @@
         "summary": "Retriage Issue",
         "description": "Force re-run AI triage with updated runbooks or prompt parameters.",
         "operationId": "retriage_issue_api_v1_issues__issue_id__re_triage_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "issue_id",
@@ -566,8 +667,13 @@
           "Actions"
         ],
         "summary": "Retry Failed Action",
-        "description": "Retry a FAILED ProposedAction through the ActionExecutor state machine.",
+        "description": "Retry a FAILED ProposedAction through the real ActionExecutor state machine.\n\nThe transient \"pending_retry\" state is not a valid DB status (the\n``ck_proposed_action_status`` constraint only allows\nDRAFT/APPROVED/EXECUTED/FAILED/REJECTED), so the action row moves directly\nFAILED -> EXECUTED / FAILED and the response reports the outcome.",
         "operationId": "retry_failed_action_api_v1_actions__action_id__retry_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "action_id",
@@ -612,6 +718,11 @@
         "summary": "List Knowledge Chunks",
         "description": "Browse indexed documentation and academy chunks.",
         "operationId": "list_knowledge_chunks_api_v1_knowledge_chunks_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "source_type",
@@ -720,7 +831,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/v1/knowledge/crawl/status": {
@@ -731,6 +847,11 @@
         "summary": "Get Crawl Status",
         "description": "Return recent crawler sync run history.",
         "operationId": "get_crawl_status_api_v1_knowledge_crawl_status_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "limit",
@@ -812,7 +933,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/v1/knowledge/drift": {
@@ -823,6 +949,11 @@
         "summary": "List Docs Drift Clusters",
         "description": "List low-confidence Docs Drift clusters detected from incoming issues.",
         "operationId": "list_docs_drift_clusters_api_v1_knowledge_drift_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "status",
@@ -877,6 +1008,11 @@
         "summary": "Generate Drift Doc Draft",
         "description": "Generate a new Academy guide / Docs PR draft for a Docs Drift cluster.",
         "operationId": "generate_drift_doc_draft_api_v1_knowledge_drift__cluster_id__generate_draft_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "cluster_id",
@@ -932,7 +1068,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       },
       "put": {
         "tags": [
@@ -972,7 +1113,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/v1/feedback/golden-examples": {
@@ -983,6 +1129,11 @@
         "summary": "List Golden Examples",
         "description": "List captured human-edited golden few-shot examples.",
         "operationId": "list_golden_examples_api_v1_feedback_golden_examples_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "category",
@@ -1060,6 +1211,11 @@
         "summary": "Delete Golden Example",
         "description": "Delete a golden few-shot example (admin-only in M2).",
         "operationId": "delete_golden_example_api_v1_feedback_golden_examples__example_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "example_id",
@@ -1104,6 +1260,11 @@
         "summary": "List Audit Logs",
         "description": "Retrieve immutable audit trail entries.",
         "operationId": "list_audit_logs_api_v1_audit_logs_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "entity_type",
@@ -1224,7 +1385,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/v1/stats/events": {
@@ -1235,6 +1401,11 @@
         "summary": "Stream Live Events",
         "description": "Server-Sent Events (SSE) endpoint to push real-time activity and pipeline stage updates.",
         "operationId": "stream_live_events_api_v1_stats_events_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "cursor",
@@ -3174,6 +3345,17 @@
             "type": "string",
             "title": "Entity Type"
           },
+          "entity_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Id"
+          },
           "details": {
             "additionalProperties": true,
             "type": "object",
@@ -3466,6 +3648,34 @@
           "target_resolution_minutes"
         ],
         "title": "SLAPolicySchema"
+      },
+      "SyncIssuesResponse": {
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "title": "Project Id"
+          },
+          "fetched": {
+            "type": "integer",
+            "title": "Fetched"
+          },
+          "new": {
+            "type": "integer",
+            "title": "New"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "project_id",
+          "fetched",
+          "new",
+          "status"
+        ],
+        "title": "SyncIssuesResponse"
       },
       "TriageAssessmentDetail": {
         "properties": {

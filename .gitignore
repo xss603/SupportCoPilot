@@ -32,5 +32,14 @@ blob-report/
 *.log
 .DS_Store
 
+# Scratch & harness artifacts
+.serena/
+capture/
+inbox/
+investigation.cany/
+craft.json
+feed.json
+usage.json
+
 # Agent state metadata
 .agents/

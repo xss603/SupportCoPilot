@@ -1,58 +1,155 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Search, CornerDownLeft } from 'lucide-react';
+import React from 'react';
+import { CornerDownLeft, Search } from 'lucide-react';
+import { cn } from '../lib/utils';
+import { Dialog, Kbd } from './ui';
 
-export interface PaletteItem { id: string; label: string; hint?: string; group: string; run: () => void }
+export interface PaletteItem {
+  id: string;
+  label: string;
+  group: string;
+  hint?: string;
+  run: () => void;
+}
 
-export const CommandPalette: React.FC<{ open: boolean; onClose: () => void; items: PaletteItem[] }> = ({ open, onClose, items }) => {
-  const [q, setQ] = useState('');
-  const [idx, setIdx] = useState(0);
-  const ref = useRef<HTMLInputElement>(null);
-  const filtered = useMemo(
-    () => items.filter((i) => (i.label + ' ' + (i.hint ?? '') + ' ' + i.group).toLowerCase().includes(q.toLowerCase())),
-    [items, q]
-  );
-  useEffect(() => { if (open) { setQ(''); setIdx(0); setTimeout(() => ref.current?.focus(), 0); } }, [open]);
-  useEffect(() => setIdx(0), [q]);
-  if (!open) return null;
-  const exec = (i?: PaletteItem) => { if (i) { onClose(); i.run(); } };
+interface CommandPaletteProps {
+  open: boolean;
+  onClose: () => void;
+  items: PaletteItem[];
+}
+
+export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, items }) => {
+  const [query, setQuery] = React.useState('');
+  const [index, setIndex] = React.useState(0);
+
+  const filtered = React.useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return items;
+    return items.filter((item) =>
+      `${item.label} ${item.group} ${item.hint ?? ''}`.toLowerCase().includes(needle)
+    );
+  }, [items, query]);
+
+  React.useEffect(() => {
+    if (open) {
+      setQuery('');
+      setIndex(0);
+    }
+  }, [open]);
+
+  React.useEffect(() => setIndex(0), [query]);
+
+  const execute = (item?: PaletteItem) => {
+    if (!item) return;
+    onClose();
+    item.run();
+  };
+
   return (
-    <div className="fixed inset-0 z-[90] bg-slate-900/30 backdrop-blur-sm flex items-start justify-center pt-[15vh]" onClick={onClose}>
-      <div className="animate-in w-full max-w-lg bg-white rounded-xl border border-border shadow-pop overflow-hidden" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center gap-2 px-3 border-b border-border">
-          <Search className="w-4 h-4 text-slate-400" />
-          <input
-            ref={ref}
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'ArrowDown') { e.preventDefault(); setIdx((i) => Math.min(i + 1, filtered.length - 1)); }
-              if (e.key === 'ArrowUp') { e.preventDefault(); setIdx((i) => Math.max(i - 1, 0)); }
-              if (e.key === 'Enter') exec(filtered[idx]);
-              if (e.key === 'Escape') onClose();
-            }}
-            placeholder="Type a command or search…"
-            className="flex-1 py-3 text-sm bg-transparent outline-none placeholder:text-slate-400"
-          />
-          <kbd className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-500">Esc</kbd>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Command palette"
+      description="Jump to a view, run an action, or open an issue."
+      size="md"
+      className="mt-0"
+      footer={
+        <div className="flex w-full items-center gap-3 text-[10px] text-fg-subtle">
+          <span className="mr-auto hidden items-center gap-1 sm:flex">
+            <Kbd>⌘K</Kbd>
+            to toggle anywhere
+          </span>
+          <span className="flex items-center gap-1">
+            <Kbd>↑</Kbd>
+            <Kbd>↓</Kbd>
+            Navigate
+          </span>
+          <span className="flex items-center gap-1">
+            <Kbd>↵</Kbd>
+            Run
+          </span>
+          <span className="flex items-center gap-1">
+            <Kbd>Esc</Kbd>
+            Close
+          </span>
         </div>
-        <div className="max-h-80 overflow-y-auto p-1.5">
-          {filtered.length === 0 && <div className="p-6 text-center text-xs text-slate-500">No matching commands</div>}
-          {filtered.map((i, n) => (
-            <button
-              key={i.id}
-              onMouseEnter={() => setIdx(n)}
-              onClick={() => exec(i)}
-              className={`w-full flex items-center justify-between px-3 py-2 rounded-md text-xs text-left ${n === idx ? 'bg-indigo-50 text-indigo-700' : 'text-slate-700'}`}
-            >
-              <span className="flex items-center gap-2">
-                <span className="text-[10px] uppercase tracking-wide text-slate-400 w-16">{i.group}</span>
-                <span className="font-medium">{i.label}</span>
-              </span>
-              {n === idx ? <CornerDownLeft className="w-3 h-3" /> : i.hint && <kbd className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-500">{i.hint}</kbd>}
-            </button>
-          ))}
+      }
+    >
+      <div className="sticky top-0 z-10 -mx-5 -mt-4 mb-2 border-b border-border bg-elevated/95 px-4 py-2.5 backdrop-blur">
+        <div className="flex items-center gap-2 rounded-md border border-border bg-elevated px-2.5 shadow-card focus-within:border-accent/60 focus-within:ring-2 focus-within:ring-accent/20">
+          <Search className="h-3.5 w-3.5 shrink-0 text-fg-subtle" />
+          <input
+            data-autofocus
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                onClose();
+                return;
+              }
+              if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                setIndex((current) => Math.min(current + 1, Math.max(0, filtered.length - 1)));
+              }
+              if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                setIndex((current) => Math.max(0, current - 1));
+              }
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                execute(filtered[index]);
+              }
+            }}
+            aria-label="Search commands"
+            placeholder="Type a command or search…"
+            className="h-9 w-full bg-transparent text-xs text-fg outline-none placeholder:text-fg-subtle"
+          />
+          <Kbd>Esc</Kbd>
         </div>
       </div>
-    </div>
+
+      <div>
+        {filtered.length === 0 && (
+          <p className="px-2 py-8 text-center text-[11.5px] text-fg-subtle">
+            No matching commands
+          </p>
+        )}
+        {filtered.map((item, position) => {
+          const active = position === index;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onMouseEnter={() => setIndex(position)}
+              onClick={() => execute(item)}
+              className={cn(
+                'group relative flex w-full items-center justify-between gap-3 rounded-md py-[7px] pl-2.5 pr-2 text-left text-[11.5px] transition-colors',
+                active
+                  ? 'bg-accent/12 font-medium text-fg ring-1 ring-inset ring-accent/25'
+                  : 'text-fg-muted hover:bg-muted/70'
+              )}
+            >
+              {active && (
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-y-1.5 left-0 w-[2px] rounded-full bg-accent"
+                />
+              )}
+              <span className="flex min-w-0 items-center gap-2.5">
+                <span className="w-12 shrink-0 text-[9px] font-semibold uppercase tracking-[0.12em] text-fg-subtle">
+                  {item.group}
+                </span>
+                <span className="truncate">{item.label}</span>
+              </span>
+              {active ? (
+                <CornerDownLeft className="h-3 w-3 shrink-0 text-accent" />
+              ) : (
+                item.hint && <Kbd className="shrink-0">{item.hint}</Kbd>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </Dialog>
   );
 };

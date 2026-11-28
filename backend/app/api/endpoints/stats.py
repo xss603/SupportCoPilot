@@ -1,14 +1,71 @@
 import asyncio
 import json
+from datetime import datetime, timezone
+from typing import List, Optional, Tuple
+
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
-from sqlalchemy import desc, func, select
+from sqlalchemy import desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.core.config import settings
 from app.db.session import async_session_factory, get_db
 from app.models.entities import AuditLog, DocsDriftCluster, Issue, TriageAssessment
-from app.schemas.triage import DashboardStatsResponse, RecentActivityItem
+from app.schemas.triage import DashboardStatsResponse, IssueListItem, RecentActivityItem
+from app.services.sla_service import DEFAULT_POLICIES, evaluate_issue, load_policies
 
 router = APIRouter(prefix="/stats", tags=["Dashboard & Telemetry"])
+
+_SLA_MINUTES_BY_PRIORITY = {
+    "P1": settings.SLA_P1_HOURS * 60,
+    "P2": settings.SLA_P2_HOURS * 60,
+    "P3": settings.SLA_P3_HOURS * 60,
+    "P4": settings.SLA_P4_HOURS * 60,
+}
+
+
+def _effective_sla_status(issue: Issue, priority: Optional[str]) -> Optional[Tuple[str, int]]:
+    """Derive the live SLA status/remaining seconds for an issue."""
+    if issue.sla_status in ("at_risk", "breached"):
+        remaining = 0
+        if issue.sla_due_at is not None:
+            remaining = int((issue.sla_due_at - datetime.now(timezone.utc)).total_seconds())
+        return issue.sla_status, remaining
+    if issue.sla_due_at is None:
+        return None
+    prio = priority if priority in _SLA_MINUTES_BY_PRIORITY else "P3"
+    target_minutes = _SLA_MINUTES_BY_PRIORITY[prio]
+    remaining = int((issue.sla_due_at - datetime.now(timezone.utc)).total_seconds())
+    if remaining <= 0:
+        return "breached", remaining
+    warning_window = int(target_minutes * 60 * (1.0 - settings.SLA_AT_RISK_THRESHOLD_RATIO))
+    if remaining <= warning_window:
+        return "at_risk", remaining
+    return "ok", remaining
+
+
+async def _load_sla_issues(db: AsyncSession) -> List[Tuple[Issue, Optional[TriageAssessment], str, int]]:
+    """Issues carrying an SLA due date, with their latest triage assessment."""
+    policies = await load_policies(db)
+    stmt = (
+        select(Issue)
+        .options(selectinload(Issue.triage_assessments))
+        .where(or_(Issue.sla_due_at.isnot(None), Issue.sla_status.in_(("at_risk", "breached"))))
+        .order_by(Issue.sla_due_at.asc().nulls_last())
+        .limit(200)
+    )
+    result = await db.execute(stmt)
+    rows: List[Tuple[Issue, Optional[TriageAssessment], str, int]] = []
+    for issue in result.scalars().all():
+        latest = issue.triage_assessments[-1] if issue.triage_assessments else None
+        priority = (latest.priority if latest else None) or issue.priority
+        policy = policies.get(priority or "P3") or DEFAULT_POLICIES["P3"]
+        status, remaining = evaluate_issue(issue, policy)
+        if status is None:
+            continue
+        rows.append((issue, latest, status, remaining))
+    return rows
 
 
 @router.get("", response_model=DashboardStatsResponse)
@@ -23,11 +80,41 @@ async def get_dashboard_stats(db: AsyncSession = Depends(get_db)):
     res_pending = await db.execute(select(func.count(Issue.id)).where(Issue.status == "pending_approval"))
     pending_approvals = res_pending.scalar_one() or 0
 
-    res_at_risk = await db.execute(select(func.count(Issue.id)).where(Issue.sla_status == "at_risk"))
-    sla_at_risk_count = res_at_risk.scalar_one() or 0
+    sla_rows = await _load_sla_issues(db)
+    at_risk_rows = [row for row in sla_rows if row[2] == "at_risk"]
+    breached_rows = [row for row in sla_rows if row[2] == "breached"]
+    sla_at_risk_count = len(at_risk_rows)
+    sla_breached_count = len(breached_rows)
 
-    res_breached = await db.execute(select(func.count(Issue.id)).where(Issue.sla_status == "breached"))
-    sla_breached_count = res_breached.scalar_one() or 0
+    at_risk_issues: List[IssueListItem] = []
+    for issue, latest_triage, status, remaining in (breached_rows + at_risk_rows)[:10]:
+        priority = (latest_triage.priority if latest_triage else None) or issue.priority
+        at_risk_issues.append(
+            IssueListItem(
+                id=issue.id,
+                project_id=issue.project_id,
+                iid=issue.iid,
+                title=issue.title,
+                state=issue.state,
+                author_username=issue.author_username,
+                labels=issue.labels or [],
+                web_url=issue.web_url,
+                status=issue.status,
+                category=latest_triage.category if latest_triage else None,
+                priority=priority,
+                component=latest_triage.component if latest_triage else None,
+                confidence=(
+                    latest_triage.confidence
+                    if latest_triage is not None
+                    else None
+                ),
+                abstained=bool(latest_triage.abstained) if latest_triage else False,
+                requires_approval=(
+                    bool(latest_triage.requires_human_approval) if latest_triage else False
+                ),
+                created_at=issue.created_at,
+            )
+        )
 
     res_drift = await db.execute(
         select(func.count(DocsDriftCluster.id)).where(DocsDriftCluster.status == "open")
@@ -56,6 +143,7 @@ async def get_dashboard_stats(db: AsyncSession = Depends(get_db)):
             actor=a.actor,
             event=a.event,
             entity_type=a.entity_type,
+            entity_id=a.entity_id,
             details=a.details or {},
             timestamp=a.created_at.isoformat(),
         )
@@ -71,7 +159,7 @@ async def get_dashboard_stats(db: AsyncSession = Depends(get_db)):
         sla_at_risk_count=sla_at_risk_count,
         sla_breached_count=sla_breached_count,
         docs_drift_clusters_count=docs_drift_clusters_count,
-        at_risk_issues=[],
+        at_risk_issues=at_risk_issues,
         category_distribution=category_dist,
         priority_distribution=priority_dist,
         recent_activity=recent_activity,

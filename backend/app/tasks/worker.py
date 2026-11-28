@@ -1,10 +1,13 @@
 import asyncio
-from typing import Any, Dict
+from typing import Any, Dict, List
+
 from arq import cron
+from arq.connections import RedisSettings
 from sqlalchemy import select
 from app.core.config import settings
 from app.db.session import async_session_factory
 from app.models.entities import Issue
+from app.services.sla_service import dispatch_sla_alerts, load_policies
 from app.services.triage_service import triage_service
 from app.gitlab.client import gitlab_manager
 
@@ -20,8 +23,25 @@ async def process_issue_task(ctx: Dict[Any, Any], issue_id_str: str) -> str:
         if not issue:
             return f"Issue {issue_id_str} not found"
 
-        await triage_service.triage_issue(db, issue)
+        assessment = await triage_service.triage_issue(db, issue)
+        if assessment is None:
+            return f"Skipped Issue #{issue.iid}: triage already in progress"
         return f"Successfully triaged Issue #{issue.iid}"
+
+
+async def check_sla_breaches_task(ctx: Dict[Any, Any] | None = None) -> str:
+    """SLA monitor: evaluate live countdowns and dispatch deduplicated breach alerts."""
+    async with async_session_factory() as db:
+        result = await db.execute(
+            select(Issue).where(
+                Issue.sla_due_at.isnot(None),
+                Issue.state == "opened",
+            )
+        )
+        issues = list(result.scalars().all())
+        policies = await load_policies(db)
+        sent = await dispatch_sla_alerts(db, issues, policies)
+    return f"SLA monitor: evaluated {len(issues)} issues, dispatched {len(sent)} alerts"
 
 
 async def reconcile_gitlab_issues_task(ctx: Dict[Any, Any]) -> str:
@@ -63,8 +83,9 @@ async def reconcile_gitlab_issues_task(ctx: Dict[Any, Any]) -> str:
                     db.add(new_issue)
                     await db.commit()
                     await db.refresh(new_issue)
-                    await triage_service.triage_issue(db, new_issue)
-                    count += 1
+                    assessment = await triage_service.triage_issue(db, new_issue)
+                    if assessment is not None:
+                        count += 1
 
             return f"Reconciliation completed: {count} issues triaged"
     except Exception as e:
@@ -72,7 +93,24 @@ async def reconcile_gitlab_issues_task(ctx: Dict[Any, Any]) -> str:
         return f"Error: {e}"
 
 
+def _redis_settings() -> RedisSettings:
+    """ARQ requires a RedisSettings instance (a raw DSN string silently fails)."""
+    dsn = settings.REDIS_URL or ""
+    try:
+        return RedisSettings.from_dsn(dsn)
+    except Exception:  # malformed DSN -> fall back to discrete settings
+        return RedisSettings(
+            host=settings.REDIS_HOST,
+            port=settings.REDIS_PORT,
+            password=settings.REDIS_PASSWORD,
+            database=0,
+        )
+
+
 class WorkerSettings:
-    functions = [process_issue_task]
-    cron_jobs = [cron(reconcile_gitlab_issues_task, minute={0, 15, 30, 45})]
-    redis_settings = settings.REDIS_URL
+    functions = [process_issue_task, check_sla_breaches_task]
+    cron_jobs = [
+        cron(reconcile_gitlab_issues_task, minute={0, 15, 30, 45}),
+        cron(check_sla_breaches_task, second={0, 10, 20, 30, 40, 50}),
+    ]
+    redis_settings = _redis_settings()

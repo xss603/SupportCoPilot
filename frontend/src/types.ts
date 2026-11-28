@@ -1,5 +1,23 @@
 export type UserRole = 'reviewer' | 'admin';
 
+/** Top-level cockpit destinations (hash-routed, deep-linkable). */
+export type CockpitView =
+  | 'command_center'
+  | 'triage_queue'
+  | 'knowledge'
+  | 'drift'
+  | 'audit'
+  | 'settings';
+
+/** Human decision payload assembled by the workbench before approval. */
+export interface ApproveDecision {
+  action_ids?: string[];
+  edited_reply?: string;
+  custom_labels?: string[];
+  override_category?: IssueCategory | null;
+  override_priority?: PriorityLevel | null;
+}
+
 export type IssueStatus =
   | 'ingested'
   | 'triaging'
@@ -274,11 +292,19 @@ export interface ReTriageResponse {
   confidence: number;
 }
 
+export interface SyncResponse {
+  project_id: string;
+  fetched: number;
+  new: number;
+  status: string;
+}
+
 export interface RecentActivityItem {
   id: string;
   actor: string;
   event: string;
   entity_type: string;
+  entity_id?: string | null;
   details: Record<string, unknown>;
   timestamp: string;
 }

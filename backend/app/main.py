@@ -1,8 +1,11 @@
-from contextlib import asynccontextmanager
-from fastapi import FastAPI
+import asyncio
+from contextlib import asynccontextmanager, suppress
+
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.db.session import async_session_factory, init_db
+from app.api.deps import AuthEnforcementMiddleware, require_reviewer
 from app.api.endpoints.actions import router as actions_router
 from app.api.endpoints.audit import router as audit_router
 from app.api.endpoints.auth import router as auth_router
@@ -13,6 +16,18 @@ from app.api.endpoints.rules import router as rules_router
 from app.api.endpoints.stats import router as stats_router
 from app.api.endpoints.webhooks import router as webhook_router
 from app.rag.crawler import docs_crawler
+
+
+async def _sla_monitor_loop() -> None:
+    """In-process SLA monitor (keeps the cockpit countdowns/alerts live without ARQ)."""
+    from app.tasks.worker import check_sla_breaches_task
+
+    while True:
+        try:
+            await check_sla_breaches_task({})
+        except Exception as exc:  # pragma: no cover - defensive monitor
+            print(f"Notice: SLA monitor cycle failed: {exc}")
+        await asyncio.sleep(5.0)
 
 
 @asynccontextmanager
@@ -31,8 +46,13 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         print(f"Notice during runbook indexing: {e}")
 
+    sla_monitor = asyncio.create_task(_sla_monitor_loop())
+
     yield
 
+    sla_monitor.cancel()
+    with suppress(asyncio.CancelledError):
+        await sla_monitor
     print("🛑 Shutting down GitLab Support Automation Platform...")
 
 
@@ -43,7 +63,13 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# CORS Middleware (no wildcard '*' with allow_credentials=True)
+# Central RBAC gate (T5): authenticates every /api/v1 request except the public
+# allowlist and enforces reviewer/admin role requirements (401/403).
+app.add_middleware(AuthEnforcementMiddleware)
+
+# CORS Middleware (no wildcard '*' with allow_credentials=True).
+# Added after the auth middleware so it stays outermost and preflight OPTIONS
+# requests are handled before RBAC.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
@@ -52,16 +78,19 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Mount all 9 API Routers under /api/v1
+# Mount all 9 API Routers under /api/v1.
+# Everything except /auth/login and the webhook requires at least reviewer; the
+# admin-only mutations are additionally enforced by AuthEnforcementMiddleware.
+_authenticated = [Depends(require_reviewer)]
 app.include_router(auth_router, prefix=settings.API_V1_STR)
 app.include_router(webhook_router, prefix=settings.API_V1_STR)
-app.include_router(issues_router, prefix=settings.API_V1_STR)
-app.include_router(actions_router, prefix=settings.API_V1_STR)
-app.include_router(knowledge_router, prefix=settings.API_V1_STR)
-app.include_router(rules_router, prefix=settings.API_V1_STR)
-app.include_router(feedback_router, prefix=settings.API_V1_STR)
-app.include_router(audit_router, prefix=settings.API_V1_STR)
-app.include_router(stats_router, prefix=settings.API_V1_STR)
+app.include_router(issues_router, prefix=settings.API_V1_STR, dependencies=_authenticated)
+app.include_router(actions_router, prefix=settings.API_V1_STR, dependencies=_authenticated)
+app.include_router(knowledge_router, prefix=settings.API_V1_STR, dependencies=_authenticated)
+app.include_router(rules_router, prefix=settings.API_V1_STR, dependencies=_authenticated)
+app.include_router(feedback_router, prefix=settings.API_V1_STR, dependencies=_authenticated)
+app.include_router(audit_router, prefix=settings.API_V1_STR, dependencies=_authenticated)
+app.include_router(stats_router, prefix=settings.API_V1_STR, dependencies=_authenticated)
 
 
 @app.get("/healthz", tags=["Health"])

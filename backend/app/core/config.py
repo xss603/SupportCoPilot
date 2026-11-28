@@ -4,6 +4,18 @@ from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
+_NORMALIZED_POSTGRES_SCHEMES = frozenset(
+    {
+        "postgres",
+        "postgresql",
+        "postgres+asyncpg",
+        "postgresql+asyncpg",
+        "postgres+psycopg2",
+        "postgresql+psycopg2",
+    }
+)
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -31,6 +43,30 @@ class Settings(BaseSettings):
     JWT_SECRET: str = "dev-jwt-secret-change-in-production-min-32-chars"
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRE_MINUTES: int = 480
+
+    # Credential store (M2). Defaults are the documented local dev accounts used by
+    # the opaque acceptance suite; override in production via env.
+    AUTH_REVIEWER_ID: str = "usr-reviewer"
+    AUTH_REVIEWER_USERNAME: str = "reviewer"
+    AUTH_REVIEWER_PASSWORD: str = "reviewer"
+    AUTH_REVIEWER_EMAIL: str = "reviewer@local.dev"
+    AUTH_REVIEWER_FULL_NAME: str = "Support Reviewer"
+    AUTH_ADMIN_ID: str = "usr-admin"
+    AUTH_ADMIN_USERNAME: str = "admin"
+    AUTH_ADMIN_PASSWORD: str = "admin"
+    AUTH_ADMIN_EMAIL: str = "admin@local.dev"
+    AUTH_ADMIN_FULL_NAME: str = "Platform Admin"
+
+    # Secondary local-dev passwords kept for the Playwright E2E defaults
+    # (tests/e2e/helpers.ts uses reviewer-password / admin-password). Set to an
+    # empty string to disable the alias in hardened deployments.
+    AUTH_REVIEWER_PASSWORD_ALT: Optional[str] = "reviewer-password"
+    AUTH_ADMIN_PASSWORD_ALT: Optional[str] = "admin-password"
+
+    # HttpOnly session cookie (issued alongside the JWT by POST /auth/login)
+    AUTH_SESSION_COOKIE: str = "gitlab_support_session"
+    AUTH_COOKIE_PATH: str = "/api/v1"
+    AUTH_COOKIE_SECURE: Optional[bool] = None  # None -> auto-detect HTTPS / non-local host
 
     # PostgreSQL with pgvector
     POSTGRES_SERVER: str = "localhost"
@@ -79,6 +115,9 @@ class Settings(BaseSettings):
     # Documentation & Academy Sources + Crawler SSRF Allowlist
     DOCS_BASE_URL: str = "https://docs.example.com"
     ACADEMY_BASE_URL: str = "https://academy.example.com"
+    # Client identity used when fetching documentation. Some documentation CDNs
+    # reject unknown user agents, so this is configurable per deployment.
+    CRAWLER_USER_AGENT: str = "GitLabPlatformSupportCrawler/1.0"
     CRAWLER_ALLOWED_DOMAINS: Annotated[List[str], NoDecode] = [
         "docs.example.com",
         "academy.example.com",
@@ -115,19 +154,19 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def finalize_settings(self) -> "Settings":
-        if not self.DATABASE_URL or not self.DATABASE_URL.strip():
+        url = (self.DATABASE_URL or "").strip()
+        if not url:
             user = quote_plus(self.POSTGRES_USER)
             pwd = quote_plus(self.POSTGRES_PASSWORD)
             self.DATABASE_URL = (
                 f"postgresql+asyncpg://{user}:{pwd}@{self.POSTGRES_SERVER}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
             )
         else:
-            url = self.DATABASE_URL.strip()
-            if url.startswith("postgres://"):
-                url = "postgresql+asyncpg://" + url[len("postgres://"):]
-            elif url.startswith("postgresql://"):
-                url = "postgresql+asyncpg://" + url[len("postgresql://"):]
-            self.DATABASE_URL = url
+            scheme, sep, rest = url.partition("://")
+            if sep and scheme.lower() in _NORMALIZED_POSTGRES_SCHEMES:
+                self.DATABASE_URL = f"postgresql+asyncpg://{rest}"
+            else:
+                self.DATABASE_URL = url
 
         if not self.GITLAB_READ_TOKEN:
             self.GITLAB_READ_TOKEN = self.GITLAB_PRIVATE_TOKEN
@@ -143,13 +182,12 @@ class Settings(BaseSettings):
 
     @property
     def DATABASE_URL_SYNC(self) -> str:
-        url = self.DATABASE_URL or ""
-        if "+asyncpg" in url:
-            return url.replace("+asyncpg", "+psycopg2", 1)
-        if url.startswith("postgres://"):
-            return url.replace("postgres://", "postgresql+psycopg2://", 1)
-        if url.startswith("postgresql://"):
-            return url.replace("postgresql://", "postgresql+psycopg2://", 1)
+        url = (self.DATABASE_URL or "").strip()
+        if not url:
+            return ""
+        scheme, sep, rest = url.partition("://")
+        if sep and scheme.lower() in _NORMALIZED_POSTGRES_SCHEMES:
+            return f"postgresql+psycopg2://{rest}"
         return url
 
     @property

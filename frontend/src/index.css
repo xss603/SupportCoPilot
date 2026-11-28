@@ -2,29 +2,266 @@
 @tailwind components;
 @tailwind utilities;
 
+/* BankDash-inspired fintech token set.
+   Light mode is primary per BankDash Figma specifications.
+   Dark mode provides seamless dark-surface parity. */
+:root,
+html.dark {
+  color-scheme: dark;
+  --bg: 15 20 33;
+  --panel: 24 30 50;
+  --elevated: 32 39 66;
+  --muted: 32 39 66;
+  --border: 44 54 88;
+  --border-strong: 62 76 120;
+  --fg: 240 244 252;
+  --fg-muted: 140 160 200;
+  --fg-subtle: 100 120 160;
+  --accent: 45 96 255;
+  --accent-soft: 35 50 95;
+  --accent-fg: 255 255 255;
+  --pink: 254 92 115;
+  --pink-soft: 70 25 35;
+  --teal: 22 219 170;
+  --teal-soft: 18 55 46;
+  --violet: 133 92 248;
+  --violet-soft: 45 32 85;
+  --success: 22 219 170;
+  --success-soft: 18 55 46;
+  --warning: 254 170 9;
+  --warning-soft: 65 45 15;
+  --danger: 254 92 115;
+  --danger-soft: 70 25 35;
+  --info: 45 96 255;
+  --info-soft: 35 50 95;
+  --sidebar: 24 30 50;
+  --sidebar-elevated: 32 39 66;
+  --sidebar-border: 44 54 88;
+  --sidebar-fg: 240 244 252;
+  --sidebar-fg-muted: 140 160 200;
+  --sidebar-accent: 45 96 255;
+  --sidebar-active: 35 50 95;
+  --sidebar-ring: 45 96 255;
+}
+
+html.light {
+  color-scheme: light;
+  --bg: 245 247 250;
+  --panel: 255 255 255;
+  --elevated: 255 255 255;
+  --muted: 245 247 250;
+  --border: 230 239 245;
+  --border-strong: 213 224 233;
+  --fg: 52 60 106;
+  --fg-muted: 113 142 191;
+  --fg-subtle: 139 163 203;
+  --accent: 45 96 255;
+  --accent-soft: 231 237 255;
+  --accent-fg: 255 255 255;
+  --pink: 254 92 115;
+  --pink-soft: 255 224 235;
+  --teal: 22 219 170;
+  --teal-soft: 220 250 248;
+  --violet: 133 92 248;
+  --violet-soft: 241 236 254;
+  --success: 22 219 170;
+  --success-soft: 220 250 248;
+  --warning: 254 170 9;
+  --warning-soft: 255 245 217;
+  --danger: 254 92 115;
+  --danger-soft: 255 224 235;
+  --info: 45 96 255;
+  --info-soft: 231 237 255;
+  /* BankDash signature pure-white rail */
+  --sidebar: 255 255 255;
+  --sidebar-elevated: 245 247 250;
+  --sidebar-border: 230 239 245;
+  --sidebar-fg: 52 60 106;
+  --sidebar-fg-muted: 113 142 191;
+  --sidebar-accent: 45 96 255;
+  --sidebar-active: 231 237 255;
+  --sidebar-ring: 45 96 255;
+}
 @layer base {
-  :root { color-scheme: light; }
-  body {
-    background-color: #f5f7fb;
-    background-image: radial-gradient(1200px 500px at 85% -10%, rgba(99,102,241,0.08), transparent 60%),
-                      radial-gradient(800px 400px at -5% 110%, rgba(16,185,129,0.07), transparent 60%);
-    background-attachment: fixed;
-    color: #0f172a;
-    font-family: 'Inter', system-ui, sans-serif;
-    -webkit-font-smoothing: antialiased;
+  html,
+  body,
+  #root {
+    height: 100%;
   }
-  ::-webkit-scrollbar { width: 8px; height: 8px; }
-  ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; border: 2px solid transparent; background-clip: padding-box; }
-  ::-webkit-scrollbar-thumb:hover { background: #94a3b8; background-clip: padding-box; border: 2px solid transparent; }
-  ::selection { background: rgba(99,102,241,0.2); }
+
+  body {
+    background-color: rgb(var(--bg));
+    color: rgb(var(--fg));
+    font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgb(var(--border-strong));
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(var(--fg-subtle));
+    background-clip: padding-box;
+    border: 2px solid transparent;
+  }
+
+  ::selection {
+    background: rgb(var(--accent) / 0.25);
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--accent) / 0.75);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }
 
 @layer components {
-  button { transition: background-color .15s, border-color .15s, color .15s, box-shadow .15s, transform .1s; }
-  button:active:not(:disabled) { transform: scale(0.98); }
-  :focus-visible { outline: 2px solid rgba(99,102,241,0.5); outline-offset: 2px; }
+  .panel {
+    @apply rounded-2xl border border-border bg-panel shadow-card;
+  }
+  .panel-header {
+    @apply flex items-center justify-between gap-3 border-b border-border px-5 py-4;
+  }
+  .section-label {
+    @apply text-[11px] font-semibold uppercase tracking-[0.1em] text-fg-muted;
+  }
+  .kbd {
+    @apply inline-flex h-5 min-w-[20px] items-center justify-center rounded-md border border-border bg-muted px-1.5 font-mono text-[10px] text-fg-muted;
+  }
+  .row-hover {
+    @apply transition-colors hover:bg-muted/60;
+  }
+
+  /* ---- BankDash application shell ------------------------------- */
+  .app-rail {
+    background-color: rgb(var(--sidebar));
+    color: rgb(var(--sidebar-fg));
+    border-right: 1px solid rgb(var(--sidebar-border));
+  }
+
+  /* BankDash Fintech Cards */
+  .bankdash-card-blue {
+    background: linear-gradient(107.38deg, #2D60FF 2.61%, #539BFF 101.2%);
+    color: #FFFFFF;
+    box-shadow: 0px 14px 28px -6px rgba(45, 96, 255, 0.35);
+  }
+  .bankdash-card-white {
+    background: #FFFFFF;
+    border: 1px solid #DFEAF2;
+    box-shadow: 0 4px 18px -2px rgba(113, 142, 191, 0.08);
+  }
+
+  /* BankDash surface: soft border, generous radius, subtle fintech shadow */
+  .surface {
+    @apply rounded-2xl border border-border bg-panel shadow-card;
+  }
+  .surface-header {
+    @apply flex items-center justify-between gap-3 border-b border-border px-6 py-4;
+  }
+  .metric-tile {
+    @apply relative overflow-hidden rounded-2xl border border-border bg-panel p-5 shadow-card transition-all hover:shadow-card-hover;
+  }
+  .table-head {
+    @apply bg-muted/40 text-[11px] font-semibold uppercase tracking-[0.08em] text-fg-muted;
+  }
+  .nav-pill-active {
+    background-color: rgb(var(--sidebar-active));
+    color: rgb(var(--sidebar-accent));
+  }
 }
 
-@keyframes fade-in-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-.animate-in { animation: fade-in-up .25s ease-out both; }
+/* Markdown rendering (sanitized upstream by rehype-sanitize). */
+.markdown {
+  @apply text-[12.5px] leading-relaxed text-fg;
+  overflow-wrap: anywhere;
+}
+.markdown > * + * {
+  margin-top: 0.7em;
+}
+.markdown h1,
+.markdown h2,
+.markdown h3,
+.markdown h4 {
+  @apply font-semibold text-fg;
+  line-height: 1.3;
+}
+.markdown h1 {
+  @apply text-base;
+}
+.markdown h2 {
+  @apply text-sm;
+}
+.markdown h3 {
+  @apply text-[13px];
+}
+.markdown p {
+  @apply text-fg;
+}
+.markdown a {
+  @apply text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent;
+}
+.markdown strong {
+  @apply font-semibold text-fg;
+}
+.markdown em {
+  @apply italic;
+}
+.markdown ul {
+  @apply list-disc pl-5;
+}
+.markdown ol {
+  @apply list-decimal pl-5;
+}
+.markdown li + li {
+  margin-top: 0.25em;
+}
+.markdown blockquote {
+  @apply border-l-2 border-accent/50 pl-3 text-fg-muted;
+}
+.markdown code {
+  @apply rounded bg-muted px-1 py-0.5 font-mono text-[11.5px] text-fg;
+}
+.markdown pre {
+  @apply overflow-x-auto rounded-lg border border-border bg-background p-3;
+}
+.markdown pre code {
+  @apply bg-transparent p-0 text-[11.5px];
+}
+.markdown hr {
+  @apply border-border;
+}
+.markdown table {
+  @apply w-full border-collapse text-[11.5px];
+}
+.markdown th,
+.markdown td {
+  @apply border border-border px-2 py-1 text-left;
+}
+.markdown th {
+  @apply bg-muted font-semibold;
+}
+.markdown.compact {
+  @apply text-[11.5px];
+}

@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 from uuid import UUID
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.schemas.common import IssueCategory, PriorityLevel
 
 
@@ -41,6 +41,25 @@ class PlatformRulesConfigSchema(BaseModel):
     enable_auto_execution: bool = False
     sla_policies: List[SLAPolicySchema] = Field(default_factory=list)
     routing_rules: List[RoutingRuleSchema] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_sla_ordering(self) -> "PlatformRulesConfigSchema":
+        order = {"P1": 0, "P2": 1, "P3": 2, "P4": 3}
+        by_priority = {policy.priority: policy for policy in self.sla_policies}
+        ordered = sorted(
+            (policy for policy in self.sla_policies if policy.priority in order),
+            key=lambda policy: order[policy.priority],
+        )
+        for previous, current in zip(ordered, ordered[1:]):
+            if current.target_resolution_minutes <= previous.target_resolution_minutes:
+                raise ValueError(
+                    "SLA target_resolution_minutes must increase strictly from P1 to P4"
+                )
+            if current.target_response_minutes < previous.target_response_minutes:
+                raise ValueError(
+                    "SLA target_response_minutes must not decrease from P1 to P4"
+                )
+        return self
 
 
 class GoldenExampleSchema(BaseModel):

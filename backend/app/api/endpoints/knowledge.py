@@ -3,11 +3,15 @@ from uuid import UUID
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from app.api.deps import require_reviewer
+from app.core.auth import AuthPrincipal
 from app.core.config import settings
 from app.db.session import async_session_factory, get_db
 from app.models.entities import CrawlerSyncRun, DocChunk, DocsDriftCluster
 from app.rag.crawler import docs_crawler
+from app.rag.drift_radar import drift_radar
 from app.rag.hybrid_retriever import hybrid_retriever
+from app.rag.ssrf_guard import SSRFValidationError, validate_crawl_url
 from app.schemas.knowledge import (
     CrawlerSyncRunSchema,
     CrawlRequest,
@@ -23,12 +27,27 @@ from app.schemas.knowledge import (
 router = APIRouter(prefix="/knowledge", tags=["Knowledge Base & RAG"])
 
 
-async def run_background_crawler(source_type: str, url: Optional[str] = None):
+def _resolve_crawl_target(source_type: str, url: Optional[str]) -> Optional[str]:
+    """Resolve and SSRF-validate the crawl target before scheduling the job."""
+    if source_type == "runbooks":
+        return None
+    target = url or (
+        settings.DOCS_BASE_URL if source_type == "documentation" else settings.ACADEMY_BASE_URL
+    )
+    return target
+
+
+async def run_background_crawler(
+    run_id: str,
+    source_type: str,
+    url: Optional[str] = None,
+):
+    """Execute a persisted CrawlerSyncRun in the background."""
     async with async_session_factory() as db:
-        if source_type == "runbooks":
-            await docs_crawler.index_local_runbooks(db)
-        elif url:
-            await docs_crawler.crawl_web_page(db, url=url, source_type=source_type)
+        run = await db.get(CrawlerSyncRun, UUID(run_id))
+        if run is None:
+            return
+        await docs_crawler.execute_crawl(db, run, source_type, url)
 
 
 @router.get("/chunks", response_model=List[DocChunkItem])
@@ -64,15 +83,35 @@ async def list_knowledge_chunks(
 async def trigger_crawl(
     payload: CrawlRequest,
     background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+    user: AuthPrincipal = Depends(require_reviewer),
 ):
     """Trigger manual re-indexing of runbooks, documentation, or academy pages."""
-    target_url = payload.url or (
-        settings.DOCS_BASE_URL if payload.source_type == "documentation" else settings.ACADEMY_BASE_URL
+    target_url = _resolve_crawl_target(payload.source_type, payload.url)
+    if target_url is not None:
+        try:
+            validate_crawl_url(target_url)
+        except SSRFValidationError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Crawl target rejected by SSRF policy: {exc}",
+            )
+
+    run = CrawlerSyncRun(
+        source=payload.source_type,
+        base_url=target_url or "file://runbooks",
+        status="running",
+        triggered_by=getattr(user, "username", None) or "system",
     )
-    background_tasks.add_task(run_background_crawler, payload.source_type, target_url)
+    db.add(run)
+    await db.commit()
+    await db.refresh(run)
+
+    background_tasks.add_task(run_background_crawler, str(run.id), payload.source_type, target_url)
     return CrawlTriggerResponse(
         status="accepted",
         message=f"Crawling job initiated for {payload.source_type}",
+        sync_run_id=run.id,
     )
 
 
@@ -147,13 +186,9 @@ async def generate_drift_doc_draft(
     if not cluster:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Docs drift cluster not found")
 
-    title = cluster.generated_doc_title or f"Guide: {cluster.cluster_label}"
-    draft = cluster.generated_doc_draft or (
-        f"# {title}\n\n"
-        f"## Problem Summary\n{cluster.topic_summary}\n\n"
-        f"## Diagnostic & Resolution Checklist\n"
-        f"*(Draft scaffolded from cluster {cluster.id}; full LLM synthesis implemented in M3.)*\n"
-    )
+    generated = await drift_radar.build_doc_draft(db, cluster)
+    title = generated["title"]
+    draft = generated["markdown_draft"]
     cluster.generated_doc_title = title
     cluster.generated_doc_draft = draft
     cluster.status = "draft_generated"

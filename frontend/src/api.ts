@@ -24,12 +24,42 @@ import {
   RejectTriageResponse,
   ReTriageResponse,
   SLAStatus,
+  SyncResponse,
 } from './types';
+
+export type { SyncResponse };
 
 const API_BASE = '/api/v1';
 const TOKEN_STORAGE_KEY = 'gitlab_support_auth_token';
+const LOGIN_PATH = '/auth/login';
 
 let inMemoryToken: string | null = null;
+
+/**
+ * Global session-expiry hook. `apiFetch` invokes it once per 401 produced by a
+ * protected endpoint (never for an expected 401 from `POST /auth/login`), so the
+ * AuthProvider can clear the local session and return the user to the sign-in
+ * gate without every query/mutation having to special-case 401 handling.
+ */
+export type UnauthorizedHandler = () => void;
+
+let unauthorizedHandler: UnauthorizedHandler | null = null;
+
+export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): () => void {
+  unauthorizedHandler = handler;
+  return () => {
+    if (unauthorizedHandler === handler) unauthorizedHandler = null;
+  };
+}
+
+function notifyUnauthorized(): void {
+  if (!unauthorizedHandler) return;
+  try {
+    unauthorizedHandler();
+  } catch {
+    // A broken listener must never mask the original ApiError.
+  }
+}
 
 export class ApiError extends Error {
   status: number;
@@ -104,6 +134,11 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
       }
     } catch {
       // Non-JSON error body
+    }
+    // A 401 on anything but the login call itself means the session expired (or
+    // was revoked): tell the auth layer so the app returns to the login gate.
+    if (res.status === 401 && path !== LOGIN_PATH) {
+      notifyUnauthorized();
     }
     throw new ApiError(res.status, message, detail);
   }
@@ -195,16 +230,12 @@ export async function reTriageIssue(issueId: string): Promise<ReTriageResponse> 
   });
 }
 
-export interface SyncResponse {
-  project_id: string;
-  fetched: number;
-  new: number;
-  status: string;
-}
-
-export async function syncIssues(projectId?: string): Promise<SyncResponse> {
-  const qs = projectId ? `?project_id=${encodeURIComponent(projectId)}` : '';
-  return apiFetch<SyncResponse>(`/issues/sync${qs}`, { method: 'POST' });
+export async function syncIssues(projectId?: string, limit?: number): Promise<SyncResponse> {
+  const query = new URLSearchParams();
+  if (projectId) query.set('project_id', projectId);
+  if (limit !== undefined) query.set('limit', String(limit));
+  const qs = query.toString();
+  return apiFetch<SyncResponse>(qs ? `/issues/sync?${qs}` : '/issues/sync', { method: 'POST' });
 }
 
 export async function retryAction(actionId: string): Promise<ActionExecutionResponse> {
@@ -325,7 +356,7 @@ export async function fetchStats(): Promise<DashboardStats> {
  *   open with `new EventSource(getStatsEventsUrl(cursor), { withCredentials: true })`
  *   so the browser sends the `HttpOnly; SameSite=Lax; Path=/api/v1` cookie issued
  *   by `POST /api/v1/auth/login` (or use `fetch()` streaming with `Authorization: Bearer`).
- * - Never append `?token=` query parameters to this URL.
+ * - Never append the JWT as a query parameter to this URL.
  */
 export function getStatsEventsUrl(cursor?: string): string {
   if (!cursor) return `${API_BASE}/stats/events`;

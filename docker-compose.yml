@@ -1,16 +1,21 @@
-version: '3.8'
-
+# Hardened local stack for the GitLab Support Automation & Triage Platform.
+# Network segmentation:
+#   - backend_internal (internal: true): postgres, redis, worker, backend — no host egress.
+#   - app_edge: frontend <-> backend only.
+# Host DB port is parameterized (default 5433) to avoid clashing with a local 5432 Postgres.
 services:
   postgres:
     image: pgvector/pgvector:pg16
     container_name: gitlab_support_postgres
     restart: always
+    networks:
+      - backend_internal
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgrespassword
       POSTGRES_DB: app_db
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5433}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -18,13 +23,16 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+      start_period: 10s
 
   redis:
     image: redis:7-alpine
     container_name: gitlab_support_redis
     restart: always
+    networks:
+      - backend_internal
     ports:
-      - "6379:6379"
+      - "${REDIS_PORT:-6379}:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -37,28 +45,49 @@ services:
       dockerfile: Dockerfile
     container_name: gitlab_support_backend
     restart: always
+    networks:
+      - backend_internal
+      - app_edge
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     environment:
-      - DATABASE_URL=postgresql+asyncpg://postgres:postgrespassword@postgres:5432/app_db
-      - REDIS_URL=redis://redis:6379/0
-      - GITLAB_URL=${GITLAB_URL:-https://gitlab.com}
-      - GITLAB_DEFAULT_PROJECT_ID=${GITLAB_DEFAULT_PROJECT_ID:-}
-      - GITLAB_PRIVATE_TOKEN=${GITLAB_PRIVATE_TOKEN:-glpat-your-token}
-      - GITLAB_WEBHOOK_SECRET=${GITLAB_WEBHOOK_SECRET:-your-webhook-secret}
-      - GITLAB_BOT_USERNAME=${GITLAB_BOT_USERNAME:-platform-bot}
-      - LLM_API_KEY=${LLM_API_KEY:-your-llm-api-key}
-      - LLM_BASE_URL=${LLM_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai/}
-      - LLM_MODEL=${LLM_MODEL:-gemini-2.5-flash}
-      - AUTO_PILOT_CONFIDENCE_THRESHOLD=${AUTO_PILOT_CONFIDENCE_THRESHOLD:-0.85}
-      - ENABLE_AUTO_EXECUTION=${ENABLE_AUTO_EXECUTION:-false}
+      DATABASE_URL: postgresql+asyncpg://postgres:postgrespassword@postgres:5432/app_db
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: ${JWT_SECRET:-dev-only-jwt-secret-change-me-32chars}
+      CORS_ORIGINS: '${CORS_ORIGINS:-["http://localhost:5173","http://localhost:3000"]}'
+      GITLAB_URL: ${GITLAB_URL:-https://gitlab.com}
+      GITLAB_DEFAULT_PROJECT_ID: ${GITLAB_DEFAULT_PROJECT_ID:-}
+      # Read/write tokens default to the private token when unset (resolved in
+      # Settings). Forwarding the private token is what makes "Pull from GitLab"
+      # work in Docker without duplicating the secret in .env.
+      GITLAB_PRIVATE_TOKEN: ${GITLAB_PRIVATE_TOKEN:-}
+      GITLAB_READ_TOKEN: ${GITLAB_READ_TOKEN:-}
+      GITLAB_WRITE_TOKEN: ${GITLAB_WRITE_TOKEN:-}
+      GITLAB_WEBHOOK_SECRET: ${GITLAB_WEBHOOK_SECRET:-your-webhook-secret}
+      GITLAB_BOT_USERNAME: ${GITLAB_BOT_USERNAME:-platform-bot}
+      CRAWLER_ALLOWED_DOMAINS: ${CRAWLER_ALLOWED_DOMAINS:-docs.example.com,academy.example.com}
+      LLM_API_KEY: ${LLM_API_KEY:-your-llm-api-key}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai/}
+      LLM_MODEL: ${LLM_MODEL:-gemini-2.5-flash}
+      AUTO_PILOT_CONFIDENCE_THRESHOLD: ${AUTO_PILOT_CONFIDENCE_THRESHOLD:-0.85}
+      ENABLE_AUTO_EXECUTION: ${ENABLE_AUTO_EXECUTION:-false}
     ports:
       - "8000:8000"
     volumes:
       - ./runbooks:/app/runbooks:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
 
   worker:
     build:
@@ -66,21 +95,36 @@ services:
       dockerfile: Dockerfile
     container_name: gitlab_support_worker
     restart: always
+    networks:
+      - backend_internal
+      - app_edge
     command: ["arq", "app.tasks.worker.WorkerSettings"]
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     environment:
-      - DATABASE_URL=postgresql+asyncpg://postgres:postgrespassword@postgres:5432/app_db
-      - REDIS_URL=redis://redis:6379/0
-      - GITLAB_URL=${GITLAB_URL:-https://gitlab.com}
-      - GITLAB_DEFAULT_PROJECT_ID=${GITLAB_DEFAULT_PROJECT_ID:-}
-      - GITLAB_PRIVATE_TOKEN=${GITLAB_PRIVATE_TOKEN:-glpat-your-token}
-      - LLM_API_KEY=${LLM_API_KEY:-your-llm-api-key}
-      - LLM_BASE_URL=${LLM_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai/}
-      - LLM_MODEL=${LLM_MODEL:-gemini-2.5-flash}
+      DATABASE_URL: postgresql+asyncpg://postgres:postgrespassword@postgres:5432/app_db
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: ${JWT_SECRET:-dev-only-jwt-secret-change-me-32chars}
+      GITLAB_URL: ${GITLAB_URL:-https://gitlab.com}
+      GITLAB_DEFAULT_PROJECT_ID: ${GITLAB_DEFAULT_PROJECT_ID:-}
+      # Read/write tokens default to the private token when unset (resolved in
+      # Settings). Forwarding the private token is what makes "Pull from GitLab"
+      # work in Docker without duplicating the secret in .env.
+      GITLAB_PRIVATE_TOKEN: ${GITLAB_PRIVATE_TOKEN:-}
+      GITLAB_READ_TOKEN: ${GITLAB_READ_TOKEN:-}
+      GITLAB_WRITE_TOKEN: ${GITLAB_WRITE_TOKEN:-}
+      GITLAB_WEBHOOK_SECRET: ${GITLAB_WEBHOOK_SECRET:-your-webhook-secret}
+      CRAWLER_ALLOWED_DOMAINS: ${CRAWLER_ALLOWED_DOMAINS:-docs.example.com,academy.example.com}
+      LLM_API_KEY: ${LLM_API_KEY:-your-llm-api-key}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai/}
+      LLM_MODEL: ${LLM_MODEL:-gemini-2.5-flash}
     volumes:
       - ./runbooks:/app/runbooks:ro
 
@@ -90,10 +134,26 @@ services:
       dockerfile: Dockerfile
     container_name: gitlab_support_frontend
     restart: always
+    networks:
+      - app_edge
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     ports:
-      - "3000:80"
+      - "${FRONTEND_PORT:-3000}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+networks:
+  backend_internal:
+    driver: bridge
+    internal: true
+  app_edge:
+    driver: bridge
 
 volumes:
   postgres_data:

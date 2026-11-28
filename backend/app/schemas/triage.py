@@ -220,11 +220,21 @@ class ReTriageResponse(BaseModel):
     confidence: float
 
 
+class SyncIssuesResponse(BaseModel):
+    project_id: str
+    fetched: int
+    new: int
+    status: str
+
+
 class RecentActivityItem(BaseModel):
     id: str
     actor: str
     event: str
     entity_type: str
+    # Audit rows reference the affected entity (issue/triage/action); exposing
+    # it lets the cockpit correlate an activity entry with the ticket it names.
+    entity_id: Optional[str] = None
     details: Dict[str, Any] = Field(default_factory=dict)
     timestamp: str
 

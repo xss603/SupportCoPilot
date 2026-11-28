@@ -1,0 +1,269 @@
+{
+  "checks": [
+    {
+      "name": "login gate shown when unauthenticated",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "username field labelled",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "password field labelled",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "sign in button visible",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "invalid credentials error shown",
+      "ok": true,
+      "extra": "invalidLogins=1"
+    },
+    {
+      "name": "wrong password does not open cockpit",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "reviewer login lands in cockpit",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "reviewer role badge in account menu",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "SLA AT RISK visible",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "live event pipeline heading",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "SSE pill present",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "workbench heading",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "cited documentation",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "diagnostic runbook",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "read-only badge",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "kubectl command",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "duplicate card",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "markdown XSS inert",
+      "ok": true,
+      "extra": "{\"flag\":null,\"script\":0}"
+    },
+    {
+      "name": "redaction marker visible",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "E focuses composer",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "A triggers approve POST",
+      "ok": true,
+      "extra": "calls=1"
+    },
+    {
+      "name": "clone modal opens without crash",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "routing target select",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "escape closes clone modal",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "destructive action badge",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "failed action retry button",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "note thread renders",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "bot badge",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "crawler status completed",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "chunk browser",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "playground results",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "drift draft generated",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "audit filters",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "golden examples panel",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "role switch hidden for live sessions",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "sign out returns to login gate",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "nav removed after sign out",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "admin login lands in cockpit",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "threshold slider bound",
+      "ok": true,
+      "extra": "0.85"
+    },
+    {
+      "name": "routing matrix visible",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "save persists rules",
+      "ok": true,
+      "extra": "calls=1"
+    },
+    {
+      "name": "golden section in settings",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "light theme applies",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "J navigates queue",
+      "ok": true,
+      "extra": "#42 -> #43"
+    },
+    {
+      "name": "expired session returns to login gate",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "nav removed after session expiry",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "expired session token cleared",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "no page crash on session expiry",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "reload with expired session stays gated",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "stored JWT restores session after reload",
+      "ok": true,
+      "extra": ""
+    },
+    {
+      "name": "restored session is admin",
+      "ok": true,
+      "extra": ""
+    }
+  ],
+  "pageErrors": [],
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ]
+}

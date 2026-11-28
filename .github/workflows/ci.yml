@@ -1,0 +1,129 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+  NODE_VERSION: "22"
+  POSTGRES_PORT: "5433"
+  DATABASE_URL: postgresql+asyncpg://postgres:postgrespassword@127.0.0.1:5433/app_db
+  REDIS_URL: redis://127.0.0.1:6379/0
+
+jobs:
+  backend:
+    name: Backend (lint, type-check, pytest)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgrespassword
+          POSTGRES_DB: app_db
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d app_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install pinned backend dependencies
+        run: pip install -r backend/requirements.txt
+      - name: Ruff lint
+        working-directory: backend
+        run: pip install "ruff==0.9.6" && ruff check app tests
+      - name: Pytest (unit + integration)
+        working-directory: backend
+        run: python -m pytest tests -q
+      - name: Pytest (repo integration contract suite)
+        run: python -m pytest tests/integration -q -m "not tier3"
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+
+  frontend:
+    name: Frontend (frozen lockfile, tsc, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+      - name: TypeScript type-check
+        run: pnpm exec tsc --noEmit
+      - name: Production build
+        run: pnpm run build
+
+  security:
+    name: Security audit (bandit, pip-audit, trivy, gitleaks)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Bandit static analysis
+        run: pip install "bandit==1.8.3" && bandit -r backend/app -q -ll
+      - name: pip-audit dependency scan
+        run: pip install "pip-audit==2.9.0" && pip-audit -r backend/requirements.txt
+      - name: Trivy filesystem and image-config scan
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+      - name: Gitleaks secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  docker:
+    name: Docker (compose config validation)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate docker-compose.yml
+        run: docker compose config -q
+      - name: Lint Dockerfiles
+        run: docker run --rm -i hadolint/hadolint < backend/Dockerfile && docker run --rm -i hadolint/hadolint < frontend/Dockerfile

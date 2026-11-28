@@ -139,6 +139,7 @@
      | `/api/v1/webhooks/gitlab` | `POST` | Webhook Secret | `X-Gitlab-Token` constant-time |
      | `/api/v1/auth/me` | `GET` | `reviewer` | Authenticated profile |
      | `/api/v1/issues`, `/api/v1/issues/{id}` | `GET` | `reviewer` | Read redacted issues & triage |
+     | `/api/v1/issues/sync` | `POST` | `reviewer` | Manual GitLab pull (`GITLAB_READ_TOKEN` read-only token; `401` if unauthenticated) |
      | `/api/v1/issues/{id}/approve`, `/reject`, `/clone`, `/re-triage` | `POST` | `reviewer` | Co-Pilot operational actions |
      | `/api/v1/actions/{id}/retry` | `POST` | `reviewer` | Retry failed `ProposedAction` |
      | `/api/v1/knowledge/chunks`, `/crawl/status`, `/drift` | `GET` | `reviewer` | Read KB & Drift clusters |
@@ -152,7 +153,7 @@
      | `/api/v1/audit-logs`, `/api/v1/stats` | `GET` | `reviewer` | Read telemetry & audit logs |
      | `/api/v1/stats/events` | `GET` | `reviewer` | Authenticated SSE stream (`Bearer` header or `HttpOnly` cookie; `?token=` forbidden) |
 
-  4. **Split GitLab Token Scopes:** `GITLAB_READ_TOKEN` (scoped `read_api`) used exclusively by `reconcile_gitlab_issues_task` and read-only lookups; `GITLAB_WRITE_TOKEN` (scoped `api`) used exclusively inside `ActionExecutor` after `APPROVED` state transition.
+  4. **Split GitLab Token Scopes:** `GITLAB_READ_TOKEN` (scoped `read_api`) used exclusively by `reconcile_gitlab_issues_task`, `POST /api/v1/issues/sync` (`sync_service.py`), and read-only lookups; `GITLAB_WRITE_TOKEN` (scoped `api`) used exclusively inside `ActionExecutor` after `APPROVED` state transition.
   5. **DB-Enforced `audit_logs` Immutability:** PostgreSQL trigger `trg_audit_logs_immutable` (`BEFORE UPDATE OR DELETE ON audit_logs`) executes `RAISE EXCEPTION 'audit_logs is append-only and immutable: % is not permitted', TG_OP;` so even privileged DB clients cannot silently mutate or delete audit history.
 - **Verification Criteria:**
   - Unauthenticated requests to protected endpoints (including `GET /api/v1/stats/events`, or requests attempting `?token=<jwt>` without a valid `Authorization` header or `HttpOnly` cookie) return `401`.

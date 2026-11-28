@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends
-from sqlalchemy import select, asc
+from sqlalchemy import delete, select, asc
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.db.session import get_db
@@ -54,6 +54,44 @@ async def update_rules_config(
             existing.value = v
         else:
             db.add(PlatformSetting(key=k, value=v))
+
+    # Persist SLA policies (upsert per priority, removing priorities no longer sent).
+    sent_priorities = set()
+    for policy in payload.sla_policies:
+        sent_priorities.add(policy.priority)
+        res = await db.execute(select(SLAPolicy).where(SLAPolicy.priority == policy.priority))
+        record = res.scalar_one_or_none()
+        if record is None:
+            record = SLAPolicy(priority=policy.priority)
+            db.add(record)
+        record.target_response_minutes = policy.target_response_minutes
+        record.target_resolution_minutes = policy.target_resolution_minutes
+        record.warning_threshold_pct = policy.warning_threshold_pct
+        record.notify_slack = policy.notify_slack
+        record.notify_gitlab_mention = policy.notify_gitlab_mention
+        record.escalation_mentions = list(policy.escalation_mentions or [])
+        record.updated_by = getattr(payload, "updated_by", None) or "admin"
+    if sent_priorities:
+        await db.execute(delete(SLAPolicy).where(SLAPolicy.priority.notin_(sent_priorities)))
+    else:
+        await db.execute(delete(SLAPolicy))
+
+    # Routing matrix is a full replacement (it is ordered and editable as a whole set).
+    await db.execute(delete(RoutingRule))
+    for order, rule in enumerate(payload.routing_rules):
+        db.add(
+            RoutingRule(
+                name=rule.name,
+                category=rule.category,
+                component=rule.component,
+                priority=rule.priority,
+                target_project_id=rule.target_project_id,
+                target_project_name=rule.target_project_name,
+                auto_labels=list(rule.auto_labels or []),
+                is_active=rule.is_active,
+                priority_order=rule.priority_order if rule.priority_order is not None else 100 + order,
+            )
+        )
 
     await db.commit()
     return await get_rules_config(db)

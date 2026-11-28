@@ -1,0 +1,21 @@
+{
+  "name": "gitlab-support-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "test:list": "playwright test --list",
+    "test:ui": "playwright test --ui",
+    "report": "playwright show-report",
+    "typecheck": "tsc -p e2e/tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.0",
+    "@types/node": "^22.13.8",
+    "typescript": "^5.7.3"
+  },
+  "pnpm": {
+    "minimumReleaseAge": 0
+  }
+}

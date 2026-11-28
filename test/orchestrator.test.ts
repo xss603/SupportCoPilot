@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runbookSearch } from '../src/docs/runbookSearch.js';
+import { runbookSearch } from '../dist/docs/runbookSearch.js';
 
 test('RunbookSearcher loads markdown runbooks and matches keywords', async () => {
   const result = await runbookSearch.searchRelevantContext('502 bad gateway istio mtls ingress');
