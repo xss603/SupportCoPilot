@@ -29,12 +29,13 @@ router = APIRouter(prefix="/knowledge", tags=["Knowledge Base & RAG"])
 
 def _resolve_crawl_target(source_type: str, url: Optional[str]) -> Optional[str]:
     """Resolve and SSRF-validate the crawl target before scheduling the job."""
+    if url:
+        return url
     if source_type == "runbooks":
-        return None
-    target = url or (
+        return getattr(settings, "RUNBOOKS_BASE_URL", None)
+    return (
         settings.DOCS_BASE_URL if source_type == "documentation" else settings.ACADEMY_BASE_URL
     )
-    return target
 
 
 async def run_background_crawler(

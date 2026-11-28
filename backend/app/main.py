@@ -40,11 +40,18 @@ async def lifespan(app: FastAPI):
         print(f"Notice during DB init: {e}")
 
     try:
+        from sqlalchemy import func, select
+        from app.models.entities import DocChunk
         async with async_session_factory() as db:
-            count = await docs_crawler.index_local_runbooks(db, runbooks_dir="./runbooks")
-            print(f"📚 Indexed {count} local runbook chunks into vector store.")
+            res = await db.execute(select(func.count(DocChunk.id)).where(DocChunk.source_type == "runbook"))
+            runbook_count = res.scalar() or 0
+            if runbook_count > 0:
+                print(f"📚 {runbook_count} runbook chunks active in database (no local files needed).")
+            else:
+                count = await docs_crawler.index_local_runbooks(db, runbooks_dir="./runbooks")
+                print(f"📚 Seeded {count} runbook chunks into database vector store.")
     except Exception as e:
-        print(f"Notice during runbook indexing: {e}")
+        print(f"Notice during runbook check: {e}")
 
     sla_monitor = asyncio.create_task(_sla_monitor_loop())
 

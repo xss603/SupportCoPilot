@@ -113,14 +113,17 @@ class Settings(BaseSettings):
     ENABLE_AUTO_EXECUTION: bool = False  # Default Co-Pilot mode (approval required)
 
     # Documentation & Academy Sources + Crawler SSRF Allowlist
-    DOCS_BASE_URL: str = "https://docs.example.com"
+    DOCS_BASE_URL: str = "https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10"
     ACADEMY_BASE_URL: str = "https://academy.example.com"
+    RUNBOOKS_BASE_URL: Optional[str] = None
     # Client identity used when fetching documentation. Some documentation CDNs
     # reject unknown user agents, so this is configurable per deployment.
-    CRAWLER_USER_AGENT: str = "GitLabPlatformSupportCrawler/1.0"
+    CRAWLER_USER_AGENT: str = "curl/8.7.1"
     CRAWLER_ALLOWED_DOMAINS: Annotated[List[str], NoDecode] = [
         "docs.example.com",
         "academy.example.com",
+        "docs.redhat.com",
+        "redhat.com",
         "localhost",
         "127.0.0.1",
     ]

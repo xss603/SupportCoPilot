@@ -441,7 +441,7 @@ export const KnowledgeExplorer: React.FC = () => {
                 id="crawl-url"
                 value={customUrl}
                 onChange={(event) => setCustomUrl(event.target.value)}
-                placeholder="https://docs.example.internal/guides/…"
+                placeholder="https://docs.redhat.com/en/documentation/red_hat_enterprise_linux/10"
                 disabled={!isAdmin}
                 className="h-8 font-mono text-[11px]"
               />

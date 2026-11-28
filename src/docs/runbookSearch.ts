@@ -17,34 +17,51 @@ export class RunbookSearcher {
   }
 
   private loadRunbooks(): void {
-    if (!fs.existsSync(this.runbooksDir)) {
-      fs.mkdirSync(this.runbooksDir, { recursive: true });
+    if (fs.existsSync(this.runbooksDir)) {
+      const files = fs.readdirSync(this.runbooksDir).filter(f => f.endsWith('.md'));
+      this.cachedRunbooks = files.map(file => {
+        const fullPath = path.join(this.runbooksDir, file);
+        const content = fs.readFileSync(fullPath, 'utf8');
+        const firstLine = content.split('\n')[0] || file;
+        const title = firstLine.replace(/^#+\s*/, '').trim();
+        return {
+          filename: file,
+          title,
+          content,
+        };
+      });
     }
-
-    const files = fs.readdirSync(this.runbooksDir).filter(f => f.endsWith('.md'));
-    this.cachedRunbooks = files.map(file => {
-      const fullPath = path.join(this.runbooksDir, file);
-      const content = fs.readFileSync(fullPath, 'utf8');
-      const firstLine = content.split('\n')[0] || file;
-      const title = firstLine.replace(/^#+\s*/, '').trim();
-      return {
-        filename: file,
-        title,
-        content,
-      };
-    });
   }
 
   /**
-   * Search local runbooks and optionally external Docs API
+   * Search runbooks in DB / API or local cache and optionally external Docs API
    */
   async searchRelevantContext(query: string, maxResults = 3): Promise<string> {
-    this.loadRunbooks(); // Refresh on search to pick up dynamic changes
+    this.loadRunbooks();
+
+    // If no local files, query database knowledge chunks via backend API
+    if (this.cachedRunbooks.length === 0) {
+      try {
+        const backendUrl = process.env.BACKEND_URL || 'http://localhost:8000';
+        const res = await fetch(`${backendUrl}/api/v1/knowledge/chunks?source_type=runbook&limit=50`);
+        if (res.ok) {
+          const items = (await res.json()) as any[];
+          this.cachedRunbooks = items.map((item, idx) => ({
+            filename: item.source_url || `db-runbook-${idx}`,
+            title: item.title,
+            content: item.content || item.content_preview || '',
+          }));
+        }
+      } catch (err) {
+        // backend offline, fall through
+      }
+    }
+
     const docsApiUrl = process.env.DOCS_API_URL;
     const docsApiToken = process.env.DOCS_API_TOKEN;
 
     if (this.cachedRunbooks.length === 0 && !docsApiUrl) {
-      return 'No internal runbooks found in ./runbooks and no DOCS_API_URL configured.';
+      return 'No runbooks found in DB or ./runbooks and no DOCS_API_URL configured.';
     }
 
     const lowerQuery = query.toLowerCase();

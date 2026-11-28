@@ -381,19 +381,20 @@ class DocsCrawler:
         await db.commit()
 
         try:
-            if source_type == "runbooks":
+            target_source_type = "runbook" if source_type == "runbooks" else source_type
+            if source_type == "runbooks" and not url and not getattr(settings, "RUNBOOKS_BASE_URL", None):
                 resolved_dir = _runbooks_dir()
-                files = sorted(glob.glob(os.path.join(resolved_dir, "*.md"))) if resolved_dir else []
-                chunks = await self.index_local_runbooks(db, resolved_dir)
+                files = sorted(glob.glob(os.path.join(resolved_dir, "*.md"))) if resolved_dir and os.path.isdir(resolved_dir) else []
+                chunks = await self.index_local_runbooks(db, resolved_dir) if resolved_dir and os.path.isdir(resolved_dir) else 0
                 run.pages_crawled = len(files)
                 run.chunks_indexed = chunks
             else:
                 base_url = url or (
                     settings.DOCS_BASE_URL
                     if source_type == "documentation"
-                    else settings.ACADEMY_BASE_URL
+                    else (getattr(settings, "RUNBOOKS_BASE_URL", None) or settings.ACADEMY_BASE_URL)
                 )
-                pages, chunks = await self.crawl_site(db, base_url, source_type)
+                pages, chunks = await self.crawl_site(db, base_url, target_source_type)
                 run.pages_crawled = pages
                 run.chunks_indexed = chunks
             run.status = "completed"
