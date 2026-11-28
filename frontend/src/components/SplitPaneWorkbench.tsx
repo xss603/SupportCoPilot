@@ -241,13 +241,17 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
 
   if (!issue) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
-        <Sparkles className="h-8 w-8 text-accent/70" />
-        <p className="text-xs font-medium text-fg">Select an issue from the Triage Queue</p>
-        <p className="max-w-sm text-[11px] text-fg-muted">
-          Navigate with <Kbd>J</Kbd> and <Kbd>K</Kbd> to inspect the AI resolution, cited docs and approval-gated
-          actions.
-        </p>
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center bg-white rounded-2xl border border-[#E6EFF5] shadow-[0_4px_24px_rgba(223,230,242,0.65)]">
+        <div className="grid h-14 w-14 place-items-center rounded-2xl bg-[#E8EEFF] text-[#2D60FF]">
+          <Sparkles className="h-7 w-7" />
+        </div>
+        <div>
+          <p className="text-sm font-bold text-[#343C6A]">Select an issue from the Triage Queue</p>
+          <p className="mt-1 max-w-sm text-xs text-[#718EBF] leading-relaxed">
+            Navigate with <Kbd>J</Kbd> and <Kbd>K</Kbd> to inspect the AI resolution, cited docs and approval-gated
+            actions.
+          </p>
+        </div>
       </div>
     );
   }
@@ -263,36 +267,42 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
   );
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-background">
+    <div className="flex h-full min-w-0 flex-1 flex-col bg-white rounded-2xl shadow-[0_4px_24px_rgba(223,230,242,0.65)] border border-[#E6EFF5] overflow-hidden">
       {/* Issue header / meta strip */}
-      <div className="shrink-0 border-b border-border bg-panel/70">
-        <div className="flex items-center justify-between gap-3 px-4 pt-2.5">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="shrink-0 rounded border border-border-strong bg-muted px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums text-fg-muted">
+      <div className="shrink-0 border-b border-[#E6EFF5] bg-white">
+        <div className="flex items-center justify-between gap-3 px-5 pt-3.5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="shrink-0 rounded-xl bg-[#E8EEFF] px-2.5 py-1 font-mono text-xs font-bold tabular-nums text-[#2D60FF]">
               #{issue.iid}
             </span>
-            <h2 className="truncate text-[13px] font-semibold tracking-tight text-fg">{issue.title}</h2>
+            <h2 className="truncate text-base font-bold tracking-tight text-[#343C6A]">{issue.title}</h2>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            <Button variant="ghost" size="xs" onClick={() => onReTriage(issue.id)} title="Re-run AI triage">
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              variant="ghost"
+              size="xs"
+              onClick={() => onReTriage(issue.id)}
+              title="Re-run AI triage"
+              className="rounded-xl border border-[#E6EFF5] bg-white text-[#343C6A] hover:bg-[#F5F7FA] text-xs font-semibold px-3 py-1.5 shadow-xs"
+            >
               <RotateCw className="h-3 w-3" /> Re-triage
             </Button>
             <a
               href={issue.web_url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-6 items-center gap-1 rounded border border-border bg-elevated px-2 text-[10.5px] text-fg-muted transition-colors hover:border-border-strong hover:text-fg"
+              className="inline-flex h-7 items-center gap-1.5 rounded-xl border border-[#E6EFF5] bg-white px-3 text-xs font-semibold text-[#343C6A] shadow-xs transition-colors hover:bg-[#F5F7FA]"
             >
-              GitLab <ExternalLink className="h-2.5 w-2.5" />
+              GitLab <ExternalLink className="h-3 w-3 text-[#718EBF]" />
             </a>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 pb-2 pt-1.5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-5 pb-3 pt-2 text-[11px] text-[#718EBF]">
           {triage && (
             <>
-              <Badge variant={priorityTone(triage.priority)} size="xs" className="font-mono">
+              <Badge variant={priorityTone(triage.priority)} size="xs" className="font-mono font-bold">
                 {triage.priority}
               </Badge>
               <Badge variant={statusTone(issue.status)} size="xs">
@@ -301,9 +311,9 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
             </>
           )}
           {issue.redaction_applied && (
-            <Badge variant="info" size="xs" title="Secrets and PII were masked before LLM dispatch">
+            <span className="rounded-full bg-[#E8EEFF] px-2 py-0.5 font-mono text-[10px] font-bold text-[#2D60FF]">
               masked
-            </Badge>
+            </span>
           )}
           {sla && (
             <Badge variant={slaTone(sla.status)} size="xs" className="font-mono">
@@ -311,38 +321,31 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
               {sla.status === 'ok' ? formatCountdown(sla.remaining_seconds) : sla.status.toUpperCase()}
             </Badge>
           )}
-          <span aria-hidden="true" className="hidden h-3 w-px bg-border sm:block" />
-          <span className="font-mono text-[9.5px] text-fg-subtle">project {issue.project_id}</span>
-          <span aria-hidden="true" className="h-3 w-px bg-border" />
-          <span className="font-mono text-[9.5px] text-fg-subtle">opened {formatRelative(issue.created_at)}</span>
-          <span aria-hidden="true" className="h-3 w-px bg-border" />
-          <span className="font-mono text-[9.5px] text-fg-subtle">
+          <span aria-hidden="true" className="hidden h-3 w-px bg-slate-200 sm:block" />
+          <span className="font-medium text-[#718EBF]">project {issue.project_id}</span>
+          <span aria-hidden="true" className="h-3 w-px bg-slate-200" />
+          <span className="font-medium text-[#718EBF]">opened {formatRelative(issue.created_at)}</span>
+          <span aria-hidden="true" className="h-3 w-px bg-slate-200" />
+          <span className="font-medium text-[#718EBF]">
             {actions.length} proposed action{actions.length === 1 ? '' : 's'}
           </span>
         </div>
       </div>
 
-      {/* Failed-action recovery banner.
-          A GitLab write can fail transiently (5xx / timeout). The action then
-          sits in FAILED and can be retried, but the retry control used to live
-          only inside the Actions tab, which is hidden unless explicitly
-          selected. Surface every FAILED action here, above the tab content, so
-          the recovery path is always one click away regardless of the active
-          tab. */}
       {failedActions.length > 0 && (
-        <div className="shrink-0 border-b border-danger/30 bg-danger/10 px-4 py-2">
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-danger">
-            <AlertTriangle className="h-3.5 w-3.5" />
+        <div className="shrink-0 border-b border-rose-200 bg-rose-50/70 px-5 py-2.5">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-rose-700">
+            <AlertTriangle className="h-4 w-4" />
             {failedActions.length} GitLab action{failedActions.length === 1 ? '' : 's'} failed — retry to finish execution
           </div>
-          <ul className="mt-1.5 space-y-1">
+          <ul className="mt-2 space-y-1.5">
             {failedActions.map((action) => (
               <li key={action.id} className="flex items-center gap-2">
-                <span className="font-mono text-[10.5px] font-medium text-fg">
+                <span className="font-mono text-xs font-semibold text-[#343C6A]">
                   {action.action_type.replace(/_/g, ' ')}
                 </span>
                 {action.execution_error && (
-                  <span className="min-w-0 flex-1 truncate font-mono text-[9.5px] text-danger/90">
+                  <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-rose-600">
                     {action.execution_error}
                   </span>
                 )}
@@ -351,6 +354,7 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
                   size="xs"
                   loading={actionBusyId === action.id}
                   onClick={() => onRetryAction(action.id)}
+                  className="rounded-xl border border-rose-200 bg-white"
                 >
                   <RotateCw className="h-3 w-3" /> Retry
                 </Button>
@@ -361,55 +365,57 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
       )}
 
       {/* Body */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-2">
+      <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-2 bg-[#F5F7FA]">
         {/* Left: original context */}
-        <div className="min-h-0 space-y-3 overflow-y-auto border-r border-border p-4">
+        <div className="min-h-0 space-y-3.5 overflow-y-auto border-r border-[#E6EFF5] p-5">
           {issue.duplicates.length > 0 && (
-            <div className="rounded-lg border border-pink/35 bg-pink/[0.07] p-3">
+            <div className="rounded-2xl border border-[#FFCCD3] bg-[#FFF0F2] p-4 shadow-xs">
               <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-[11px] font-semibold text-pink">
-                  <AlertTriangle className="h-3.5 w-3.5" /> Potential Duplicate / Related Issues Detected
+                <span className="flex items-center gap-1.5 text-xs font-bold text-rose-700">
+                  <AlertTriangle className="h-4 w-4" /> Potential Duplicate / Related Issues Detected
                 </span>
-                <Badge variant="warning" size="xs">{issue.duplicates.length} match(es)</Badge>
+                <span className="rounded-full bg-rose-200/70 px-2 py-0.5 text-[10px] font-bold text-rose-800">
+                  {issue.duplicates.length} match(es)
+                </span>
               </div>
-              <ul className="mt-2 space-y-1.5">
+              <ul className="mt-2.5 space-y-2">
                 {issue.duplicates.map((duplicate) => (
                   <li
                     key={duplicate.id}
-                    className="flex items-center gap-2 rounded-md border border-pink/20 bg-background/40 px-2 py-1.5"
+                    className="flex items-center gap-2 rounded-xl border border-rose-200/60 bg-white px-3 py-2 shadow-xs"
                   >
-                    <span className="font-mono text-[10px] tabular-nums text-pink">
+                    <span className="font-mono text-xs font-bold tabular-nums text-rose-600">
                       #{duplicate.candidate_iid}
                     </span>
                     <a
                       href={duplicate.candidate_web_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="min-w-0 flex-1 truncate text-[11px] text-fg hover:text-accent"
+                      className="min-w-0 flex-1 truncate text-xs font-semibold text-[#343C6A] hover:text-[#2D60FF]"
                     >
                       {duplicate.candidate_title}
                     </a>
-                    <Badge variant="warning" size="xs" className="font-mono">
+                    <span className="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-700">
                       {pct(duplicate.similarity_score)} match
-                    </Badge>
+                    </span>
                   </li>
                 ))}
               </ul>
             </div>
           )}
 
-          <div className="surface flex items-center gap-2.5 p-2.5">
-            <div className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent/20 text-[10px] font-bold text-accent">
+          <div className="rounded-2xl border border-[#E6EFF5] bg-white p-3.5 shadow-xs flex items-center gap-3">
+            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#E8EEFF] text-xs font-bold text-[#2D60FF]">
               {initials(issue.author_name || issue.author_username)}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[11px] font-medium text-fg">
+              <div className="truncate text-xs font-bold text-[#343C6A]">
                 {issue.author_name || issue.author_username}
               </div>
-              <div className="text-[9.5px] text-fg-subtle">@{issue.author_username}</div>
+              <div className="text-[11px] font-medium text-[#718EBF]">@{issue.author_username}</div>
             </div>
             {issue.labels.length > 0 && (
-              <div className="hidden shrink-0 font-mono text-[9.5px] text-fg-subtle sm:block">
+              <div className="hidden shrink-0 font-mono text-[11px] text-[#718EBF] sm:block">
                 {issue.labels.length} labels
               </div>
             )}
@@ -417,38 +423,38 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
 
           {issue.labels.length > 0 && (
             <div className="space-y-1.5">
-              <SectionLabel>Current labels</SectionLabel>
-              <div className="flex flex-wrap gap-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#718EBF]">Current labels</span>
+              <div className="flex flex-wrap gap-1.5">
                 {issue.labels.map((label) => (
-                  <Badge key={label} variant="outline" size="xs" className="font-mono">
+                  <span key={label} className="rounded-lg border border-[#E6EFF5] bg-white px-2.5 py-1 font-mono text-[11px] font-medium text-[#343C6A] shadow-2xs">
                     {label}
-                  </Badge>
+                  </span>
                 ))}
               </div>
             </div>
           )}
 
-          <div className="space-y-1.5">
-            <SectionLabel>Issue description</SectionLabel>
-            <div className="surface p-3">
+          <div className="space-y-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#718EBF]">Issue description</span>
+            <div className="rounded-2xl border border-[#E6EFF5] bg-white p-4 shadow-xs">
               <SafeMarkdown>{issue.description}</SafeMarkdown>
             </div>
           </div>
 
-          <div className="flex items-center justify-between rounded-md border border-border bg-panel/60 px-2.5 py-2 text-[10px] text-fg-subtle">
-            <span className="flex items-center gap-1.5">
-              <ShieldCheck className="h-3 w-3 text-success" />
+          <div className="flex items-center justify-between rounded-xl border border-emerald-200/80 bg-[#E7F7EF]/60 px-3 py-2 text-[11px] text-emerald-800">
+            <span className="flex items-center gap-1.5 font-medium">
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
               Prompt-injection sanitized · zero GitLab tool bindings
             </span>
-            <a href={issue.web_url} target="_blank" rel="noopener noreferrer" className="text-fg-muted hover:text-accent">
+            <a href={issue.web_url} target="_blank" rel="noopener noreferrer" className="font-semibold text-emerald-700 hover:underline">
               open #{issue.iid}
             </a>
           </div>
         </div>
 
         {/* Right: workbench */}
-        <div className="flex min-h-0 flex-col">
-          <div className="shrink-0 bg-panel/60">
+        <div className="flex min-h-0 flex-col bg-white overflow-hidden">
+          <div className="shrink-0 border-b border-[#E6EFF5] bg-white px-5 pt-3 pb-2.5">
             <Tabs
               ariaLabel="Workbench sections"
               items={[
@@ -461,12 +467,12 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
             />
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto p-4">
+          <div className="min-h-0 flex-1 overflow-y-auto p-5 bg-[#F5F7FA]">
             {tab === 'diagnosis' && (
               <div className="space-y-4">
                 {!triage && (
                   <EmptyState
-                    icon={<Sparkles className="h-6 w-6" />}
+                    icon={<Sparkles className="h-6 w-6 text-[#718EBF]" />}
                     title="AI triage pending"
                     description="The triage pipeline is still running for this issue."
                   />
@@ -475,55 +481,57 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
                 {triage && (
                   <>
                     {triage.abstained && (
-                      <div className="rounded-lg border border-danger/40 bg-danger/10 p-3">
-                        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-danger">
-                          <AlertTriangle className="h-3.5 w-3.5" />
+                      <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 shadow-xs">
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-rose-700">
+                          <AlertTriangle className="h-4 w-4" />
                           Low-confidence answer withheld — RAG confidence below 0.65
                         </div>
-                        <p className="mt-1 text-[10.5px] leading-snug text-fg-muted">
+                        <p className="mt-1 text-[11px] leading-relaxed text-rose-600/90">
                           The copilot abstained instead of inventing an answer. This issue is eligible for the Docs
                           Drift Radar and a documentation draft.
                         </p>
                       </div>
                     )}
 
-                    <section className="surface">
-                      <div className="surface-header">
-                        <h3 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-fg">
-                          <Sparkles className="h-3.5 w-3.5 text-accent" />
+                    <section className="rounded-2xl border border-[#E6EFF5] bg-white shadow-xs overflow-hidden">
+                      <div className="border-b border-[#E6EFF5] bg-[#FAFCFE] px-4 py-3 flex items-center justify-between">
+                        <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#343C6A]">
+                          <Sparkles className="h-3.5 w-3.5 text-[#2D60FF]" />
                           AI diagnostic assessment
                         </h3>
-                        <div className="flex flex-wrap items-center justify-end gap-1">
-                          <Badge variant={confidenceTone(confidence)} size="xs" className="font-mono">
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                          <Badge variant={confidenceTone(confidence)} size="xs" className="font-mono font-bold">
                             {pct(confidence)} confidence
                           </Badge>
-                          <Badge variant="accent" size="xs" className="uppercase">
+                          <span className="rounded-full bg-[#E8EEFF] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[#2D60FF]">
                             {triage.category}
-                          </Badge>
-                          <Badge variant={priorityTone(triage.priority)} size="xs" className="font-mono">
+                          </span>
+                          <Badge variant={priorityTone(triage.priority)} size="xs" className="font-mono font-bold">
                             {triage.priority}
                           </Badge>
                         </div>
                       </div>
 
-                      <div className="space-y-2.5 p-3.5">
+                      <div className="space-y-3 p-4">
                         <ProgressBar
                           value={confidence ?? 0}
                           tone={confidenceBarTone(confidence)}
                           label="Confidence"
                         />
 
-                        <p className="text-[11.5px] font-medium leading-snug text-fg">{triage.summary}</p>
+                        <p className="text-[12.5px] font-semibold leading-relaxed text-[#343C6A]">{triage.summary}</p>
                         {triage.root_cause_analysis && (
-                          <div className="rounded-md border border-border bg-elevated p-2.5">
-                            <SectionLabel>Root cause analysis</SectionLabel>
-                            <SafeMarkdown compact className="mt-1">
+                          <div className="rounded-xl border border-[#E6EFF5] bg-[#F8FAFC] p-3.5 shadow-2xs">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-[#718EBF] block mb-1">
+                              Root cause analysis
+                            </span>
+                            <SafeMarkdown compact className="text-xs text-[#343C6A] leading-relaxed">
                               {triage.root_cause_analysis}
                             </SafeMarkdown>
                           </div>
                         )}
 
-                        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-border bg-border sm:grid-cols-4">
+                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 pt-1">
                           <MetaCell label="Component" value={triage.component || '—'} />
                           <MetaCell
                             label="RAG score"
@@ -540,30 +548,30 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
                     </section>
 
                     {triage.cited_docs.length > 0 && (
-                      <div className="space-y-1.5">
-                        <SectionLabel>
-                          <BookOpen className="h-3 w-3 text-accent" />
+                      <div className="space-y-2">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-[#718EBF] flex items-center gap-1.5">
+                          <BookOpen className="h-3.5 w-3.5 text-[#2D60FF]" />
                           Cited Documentation & Academy ({triage.cited_docs.length})
-                        </SectionLabel>
-                        <ul className="overflow-hidden rounded-lg border border-border bg-panel">
+                        </span>
+                        <ul className="space-y-2">
                           {triage.cited_docs.map((doc, index) => (
                             <li
                               key={`${doc.url}-${index}`}
-                              className={cn('px-3 py-2', index > 0 && 'border-t border-border/70')}
+                              className="rounded-xl border border-[#E6EFF5] bg-white p-3.5 shadow-xs transition-all hover:border-[#CCDCE8]"
                             >
                               <div className="flex items-center justify-between gap-2">
                                 <a
                                   href={doc.url}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="flex min-w-0 items-center gap-1 text-[11px] font-medium text-accent hover:underline"
+                                  className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-[#2D60FF] hover:underline"
                                 >
                                   <span className="truncate">{doc.title}</span>
-                                  <ExternalLink className="h-2.5 w-2.5 shrink-0" />
+                                  <ExternalLink className="h-3 w-3 shrink-0 text-[#718EBF]" />
                                 </a>
                                 <span
                                   className={cn(
-                                    'shrink-0 rounded border px-1.5 py-[1px] font-mono text-[9.5px] font-semibold tabular-nums',
+                                    'shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums',
                                     scoreChipClass(doc.score)
                                   )}
                                 >
@@ -571,9 +579,9 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
                                 </span>
                               </div>
                               {doc.section && (
-                                <div className="mt-0.5 font-mono text-[9.5px] text-fg-subtle">› {doc.section}</div>
+                                <div className="mt-1 font-mono text-[10px] font-medium text-[#718EBF]">› {doc.section}</div>
                               )}
-                              <SafeMarkdown compact className="mt-1 line-clamp-3 text-fg-muted">
+                              <SafeMarkdown compact className="mt-1.5 line-clamp-3 text-xs text-[#718EBF] leading-relaxed">
                                 {doc.excerpt}
                               </SafeMarkdown>
                             </li>
@@ -587,12 +595,12 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
                     )}
 
                     {triage.suggested_labels.length > 0 && (
-                      <div className="space-y-1.5">
-                        <SectionLabel>
-                          <Tag className="h-3 w-3 text-accent" /> Labels to apply
-                          <span className="normal-case tracking-normal text-fg-subtle">(click to include / exclude)</span>
-                        </SectionLabel>
-                        <div className="flex flex-wrap gap-1">
+                      <div className="space-y-2">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-[#718EBF] flex items-center gap-1.5">
+                          <Tag className="h-3.5 w-3.5 text-[#2D60FF]" /> Labels to apply
+                          <span className="normal-case tracking-normal text-[#718EBF] font-normal">(click to include / exclude)</span>
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
                           {triage.suggested_labels.map((label) => {
                             const active = labels.includes(label);
                             return (
@@ -602,10 +610,10 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
                                 onClick={() => toggleLabel(label)}
                                 aria-pressed={active}
                                 className={cn(
-                                  'rounded border px-2 py-0.5 font-mono text-[10px] transition-colors',
+                                  'rounded-lg border px-2.5 py-1 font-mono text-[11px] font-semibold transition-all duration-150',
                                   active
-                                    ? 'border-success/40 bg-success/15 text-success'
-                                    : 'border-border text-fg-subtle line-through hover:text-fg-muted'
+                                    ? 'border-emerald-300 bg-emerald-50 text-emerald-700 shadow-2xs'
+                                    : 'border-[#E6EFF5] bg-white text-[#718EBF] line-through hover:text-[#343C6A]'
                                 )}
                               >
                                 +{label}
@@ -618,26 +626,25 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
                   </>
                 )}
 
-                {/* Latest thread activity is surfaced on the diagnosis tab so a
-                    follow-up comment is visible without switching tabs. */}
+                {/* Latest thread activity */}
                 {issue.notes.length > 0 && (
-                  <div className="space-y-1.5">
-                    <SectionLabel>
-                      <History className="h-3 w-3" /> Latest thread activity ({issue.notes.length})
-                    </SectionLabel>
+                  <div className="space-y-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#718EBF] flex items-center gap-1.5">
+                      <History className="h-3.5 w-3.5" /> Latest thread activity ({issue.notes.length})
+                    </span>
                     {issue.notes.slice(-3).map((note) => (
-                      <article key={`diag-note-${note.id}`} className="surface p-2.5">
-                        <header className="mb-1 flex items-center gap-1.5">
-                          <span className="text-[10.5px] font-medium text-fg">
+                      <article key={`diag-note-${note.id}`} className="rounded-xl border border-[#E6EFF5] bg-white p-3.5 shadow-xs">
+                        <header className="mb-1.5 flex items-center gap-2">
+                          <span className="text-xs font-bold text-[#343C6A]">
                             @{note.author_username}
                           </span>
-                          {note.is_bot && <Badge variant="accent" size="xs">bot</Badge>}
-                          {note.is_internal && <Badge variant="warning" size="xs">internal</Badge>}
-                          <span className="ml-auto font-mono text-[9px] text-fg-subtle">
+                          {note.is_bot && <span className="rounded-full bg-[#E8EEFF] px-2 py-0.5 text-[9.5px] font-bold text-[#2D60FF]">bot</span>}
+                          {note.is_internal && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[9.5px] font-bold text-amber-700">internal</span>}
+                          <span className="ml-auto font-mono text-[10px] text-[#718EBF]">
                             {formatRelative(note.created_at)}
                           </span>
                         </header>
-                        <SafeMarkdown compact className="text-fg-muted">{note.body}</SafeMarkdown>
+                        <SafeMarkdown compact className="text-xs text-[#718EBF] leading-relaxed">{note.body}</SafeMarkdown>
                       </article>
                     ))}
                   </div>
@@ -646,44 +653,44 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
             )}
 
             {tab === 'thread' && (
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <SectionLabel>
-                    <History className="h-3 w-3" /> GitLab comment thread
-                  </SectionLabel>
-                  <span className="font-mono text-[9.5px] tabular-nums text-fg-subtle">{issue.notes.length} notes</span>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#718EBF] flex items-center gap-1.5">
+                    <History className="h-3.5 w-3.5" /> GitLab comment thread
+                  </span>
+                  <span className="font-mono text-[11px] font-semibold tabular-nums text-[#718EBF]">{issue.notes.length} notes</span>
                 </div>
                 {issue.notes.length === 0 && (
                   <EmptyState title="No comments yet" description="Note Hooks and bot replies will appear here." />
                 )}
                 {issue.notes.map((note) => (
-                  <article key={note.id} className="surface p-2.5">
-                    <header className="mb-1.5 flex items-center gap-1.5">
-                      <span className="grid h-5 w-5 place-items-center rounded-full bg-muted text-[8.5px] font-bold text-fg-muted">
+                  <article key={note.id} className="rounded-xl border border-[#E6EFF5] bg-white p-3.5 shadow-xs">
+                    <header className="mb-2 flex items-center gap-2">
+                      <span className="grid h-6 w-6 place-items-center rounded-lg bg-[#E8EEFF] text-[9.5px] font-bold text-[#2D60FF]">
                         {initials(note.author_name || note.author_username)}
                       </span>
-                      <span className="text-[10.5px] font-medium text-fg">
+                      <span className="text-xs font-bold text-[#343C6A]">
                         {note.author_name || note.author_username}
                       </span>
-                      {note.is_bot && <Badge variant="accent" size="xs">bot</Badge>}
-                      {note.is_internal && <Badge variant="warning" size="xs">internal</Badge>}
-                      <span className="ml-auto font-mono text-[9px] text-fg-subtle">
+                      {note.is_bot && <span className="rounded-full bg-[#E8EEFF] px-2 py-0.5 text-[9.5px] font-bold text-[#2D60FF]">bot</span>}
+                      {note.is_internal && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[9.5px] font-bold text-amber-700">internal</span>}
+                      <span className="ml-auto font-mono text-[10px] text-[#718EBF]">
                         {formatRelative(note.created_at)}
                       </span>
                     </header>
-                    <SafeMarkdown compact>{note.body}</SafeMarkdown>
+                    <SafeMarkdown compact className="text-xs text-[#343C6A] leading-relaxed">{note.body}</SafeMarkdown>
                   </article>
                 ))}
               </div>
             )}
 
             {tab === 'actions' && (
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <SectionLabel>
-                    <GitBranch className="h-3 w-3" /> Proposed actions
-                  </SectionLabel>
-                  <span className="font-mono text-[9.5px] tabular-nums text-fg-subtle">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#718EBF] flex items-center gap-1.5">
+                    <GitBranch className="h-3.5 w-3.5 text-[#2D60FF]" /> Proposed actions
+                  </span>
+                  <span className="font-mono text-[11px] font-semibold tabular-nums text-[#718EBF]">
                     {selectedActions.size}/{openActions.length} selected
                   </span>
                 </div>
@@ -698,40 +705,42 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
                     <div
                       key={action.id}
                       className={cn(
-                        'rounded-lg border bg-panel p-2.5 transition-colors',
-                        open && active ? 'border-accent/40 bg-accent/[0.04]' : 'border-border'
+                        'rounded-xl border p-3.5 transition-all duration-150',
+                        open && active
+                          ? 'border-[#2D60FF] bg-[#F4F7FE] shadow-xs ring-1 ring-[#2D60FF]/20'
+                          : 'border-[#E6EFF5] bg-white'
                       )}
                     >
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2.5">
                         <input
                           type="checkbox"
                           aria-label={`Select ${action.action_type} action`}
                           checked={active}
                           disabled={!open}
                           onChange={() => toggleAction(action.id)}
-                          className="h-3.5 w-3.5 rounded border-border-strong accent-accent"
+                          className="h-4 w-4 rounded-md border-[#CCDCE8] text-[#2D60FF] accent-[#2D60FF] focus:ring-[#2D60FF]"
                         />
-                        <span className="font-mono text-[10.5px] font-medium text-fg">
+                        <span className="font-mono text-xs font-bold text-[#343C6A]">
                           {action.action_type.replace(/_/g, ' ')}
                         </span>
                         {action.is_destructive && (
-                          <Badge variant="danger" size="xs">
+                          <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[9.5px] font-bold text-rose-700">
                             destructive
-                          </Badge>
+                          </span>
                         )}
-                        <Badge variant={actionTone(status)} size="xs" className="ml-auto font-mono">
+                        <Badge variant={actionTone(status)} size="xs" className="ml-auto font-mono font-bold">
                           {status || 'DRAFT'}
                         </Badge>
                       </div>
 
                       {action.execution_error && (
-                        <p className="mt-1.5 rounded border border-danger/30 bg-danger/10 px-2 py-1 font-mono text-[10px] text-danger">
+                        <p className="mt-2 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 font-mono text-[11px] text-rose-600">
                           {action.execution_error}
                         </p>
                       )}
 
-                      <div className="mt-1.5 flex items-center justify-between">
-                        <span className="font-mono text-[9px] text-fg-subtle">
+                      <div className="mt-2 flex items-center justify-between border-t border-[#E6EFF5]/60 pt-2">
+                        <span className="font-mono text-[10px] text-[#718EBF]">
                           retries: {action.retry_count} · {action.executed_at ? formatRelative(action.executed_at) : 'not executed'}
                         </span>
                         {status === 'FAILED' && (
@@ -740,6 +749,7 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
                             size="xs"
                             loading={actionBusyId === action.id}
                             onClick={() => onRetryAction(action.id)}
+                            className="rounded-xl border border-rose-200 bg-white"
                           >
                             <RotateCw className="h-3 w-3" /> Retry
                           </Button>
@@ -753,20 +763,20 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
           </div>
 
           {/* Composer editor card */}
-          <div className="shrink-0 border-t border-border bg-panel/60 p-3">
-            <div className="overflow-hidden rounded-lg border border-border bg-panel shadow-card focus-within:border-accent/50">
-              <div className="flex items-center justify-between gap-2 border-b border-border bg-elevated/50 px-3 py-1.5">
-                <SectionLabel>
-                  <Pencil className="h-3 w-3" /> Proposed GitLab comment (editable)
-                </SectionLabel>
+          <div className="shrink-0 border-t border-[#E6EFF5] bg-white p-3.5">
+            <div className="overflow-hidden rounded-xl border border-[#E6EFF5] bg-white shadow-xs focus-within:border-[#2D60FF] focus-within:ring-2 focus-within:ring-[#2D60FF]/20 transition-all">
+              <div className="flex items-center justify-between gap-2 border-b border-[#E6EFF5] bg-[#FAFCFE] px-3.5 py-2">
+                <span className="text-[11px] font-bold text-[#343C6A] flex items-center gap-1.5">
+                  <Pencil className="h-3.5 w-3.5 text-[#2D60FF]" /> Proposed GitLab comment (editable)
+                </span>
                 <div className="flex items-center gap-1.5">
-                  {dirty && <Badge variant="warning" size="xs">edited — feeds golden examples</Badge>}
+                  {dirty && <span className="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-700">edited — feeds golden examples</span>}
                   {dirty && (
-                    <Button variant="ghost" size="xs" onClick={() => setDraftReply(originalReply)}>
+                    <Button variant="ghost" size="xs" onClick={() => setDraftReply(originalReply)} className="text-xs">
                       <Trash2 className="h-2.5 w-2.5" /> Reset
                     </Button>
                   )}
-                  <Button variant="ghost" size="xs" onClick={() => setPreview((value) => !value)}>
+                  <Button variant="ghost" size="xs" onClick={() => setPreview((value) => !value)} className="text-xs">
                     {preview ? <Pencil className="h-2.5 w-2.5" /> : <Eye className="h-2.5 w-2.5" />}
                     {preview ? 'Edit' : 'Preview'}
                   </Button>
@@ -774,7 +784,7 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
               </div>
 
               {preview ? (
-                <div className="max-h-40 overflow-y-auto p-2.5">
+                <div className="max-h-40 overflow-y-auto p-3 text-xs text-[#343C6A]">
                   <SafeMarkdown>{draftReply}</SafeMarkdown>
                 </div>
               ) : (
@@ -785,49 +795,65 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
                   rows={5}
                   placeholder="Draft AI resolution reply..."
                   aria-label="Draft AI resolution reply"
-                  className="w-full resize-y border-0 bg-transparent px-3 py-2 font-mono text-[11.5px] leading-relaxed text-fg placeholder:text-fg-subtle focus:outline-none"
+                  className="w-full resize-y border-0 bg-transparent px-3.5 py-2.5 font-mono text-xs leading-relaxed text-[#343C6A] placeholder:text-[#718EBF]/60 focus:outline-none"
                 />
               )}
             </div>
           </div>
 
           {/* Sticky action bar */}
-          <div className="shrink-0 border-t border-border bg-elevated/60 px-3.5 py-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5 text-[9.5px] text-fg-subtle">
+          <div className="shrink-0 border-t border-[#E6EFF5] bg-[#FAFCFE] px-4 py-3 space-y-2">
+            <div className="flex items-center justify-between text-[11px] text-[#718EBF]">
+              <div className="flex items-center gap-2">
                 <span className="flex items-center gap-1"><Kbd>A</Kbd> approve</span>
                 <span className="flex items-center gap-1"><Kbd>C</Kbd> clone</span>
                 <span className="flex items-center gap-1"><Kbd>E</Kbd> edit</span>
-                {selectedDestructive && (
-                  <span className="ml-1 flex items-center gap-1 text-danger">
-                    <AlertTriangle className="h-2.5 w-2.5" /> includes a destructive action
-                  </span>
-                )}
               </div>
+              {selectedDestructive && (
+                <span className="flex items-center gap-1 text-rose-600 font-semibold text-[11px]">
+                  <AlertTriangle className="h-3.5 w-3.5" /> destructive action included
+                </span>
+              )}
+            </div>
 
-              <div className="flex items-center gap-1.5">
-                <Button variant="secondary" size="sm" onClick={() => onReject(issue)}>
-                  <X className="h-3 w-3" /> Reject
-                </Button>
-                <Button variant="secondary" size="sm" onClick={() => onOpenCloneModal(issue)}>
-                  <Copy className="h-3 w-3" /> Clone / Escalate
-                </Button>
-                <Button
-                  variant={selectedDestructive ? 'danger' : 'success'}
-                  size="sm"
-                  loading={submitting || approving}
-                  disabled={openActions.length > 0 && selectedActions.size === 0}
-                  onClick={() => void runApprove()}
-                  title={
-                    openActions.length > 0 && selectedActions.size === 0
-                      ? 'Select at least one action to approve'
-                      : 'Approve & execute the selected actions'
-                  }
-                >
-                  <Check className="h-3.5 w-3.5" />
-                  Approve & Execute
-                </Button>
-              </div>
+            <div className="flex items-center justify-end gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => onReject(issue)}
+                className="rounded-xl border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 font-semibold px-3.5 py-2 text-xs"
+              >
+                <X className="h-3.5 w-3.5" /> Reject
+              </Button>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => onOpenCloneModal(issue)}
+                className="rounded-xl border border-[#E6EFF5] bg-white text-[#343C6A] hover:bg-[#F5F7FA] font-semibold px-3.5 py-2 text-xs shadow-2xs whitespace-nowrap"
+              >
+                <Copy className="h-3.5 w-3.5 text-[#718EBF]" /> Clone / Escalate
+              </Button>
+              <Button
+                variant={selectedDestructive ? 'danger' : 'success'}
+                size="sm"
+                loading={submitting || approving}
+                disabled={openActions.length > 0 && selectedActions.size === 0}
+                onClick={() => void runApprove()}
+                title={
+                  openActions.length > 0 && selectedActions.size === 0
+                    ? 'Select at least one action to approve'
+                    : 'Approve & execute the selected actions'
+                }
+                className={cn(
+                  'rounded-xl font-bold px-4 py-2 shadow-md flex items-center gap-1.5 text-xs whitespace-nowrap',
+                  selectedDestructive
+                    ? 'bg-rose-600 hover:bg-rose-700 text-white shadow-rose-500/25'
+                    : 'bg-[#2D60FF] hover:bg-blue-700 text-white shadow-blue-500/25'
+                )}
+              >
+                <Check className="h-4 w-4" />
+                Approve & Execute
+              </Button>
             </div>
           </div>
         </div>
@@ -837,9 +863,9 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
 };
 
 const MetaCell: React.FC<{ label: string; value: string }> = ({ label, value }) => (
-  <div className="bg-panel px-2.5 py-1.5">
-    <div className="text-[8.5px] font-semibold uppercase tracking-[0.12em] text-fg-subtle">{label}</div>
-    <div className="mt-0.5 truncate font-mono text-[10.5px] text-fg">{value}</div>
+  <div className="bg-[#F5F7FA] border border-[#E6EFF5] rounded-xl p-2.5">
+    <div className="text-[10px] font-bold uppercase tracking-wider text-[#718EBF]">{label}</div>
+    <div className="mt-1 truncate font-mono text-xs font-bold text-[#343C6A]">{value}</div>
   </div>
 );
 
@@ -848,25 +874,32 @@ const RunbookBox: React.FC<{
   onCopy: (command: string) => void;
   copied: string | null;
 }> = ({ runbook, onCopy, copied }) => (
-  <section className="surface">
-    <div className="surface-header">
-      <h3 className="flex items-center gap-1.5 text-[11px] font-semibold text-info">
-        <Terminal className="h-3.5 w-3.5" /> Diagnostic Runbook (auto-runbook)
+  <section className="bg-white rounded-2xl border border-[#E6EFF5] shadow-[0_4px_24px_rgba(223,230,242,0.65)] overflow-hidden">
+    <div className="flex items-center justify-between border-b border-[#E6EFF5] bg-[#FAFCFE] px-4 py-3">
+      <h3 className="flex items-center gap-1.5 text-xs font-bold text-[#2D60FF]">
+        <Terminal className="h-4 w-4" /> Diagnostic Runbook (auto-runbook)
       </h3>
-      <Badge variant={runbook.read_only_verified ? 'success' : 'danger'} size="xs">
-        <ShieldCheck className="h-2.5 w-2.5" />
+      <span
+        className={cn(
+          'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold',
+          runbook.read_only_verified
+            ? 'bg-[#E7F7EF] text-[#16DBCC]'
+            : 'bg-[#FFF0F2] text-rose-600'
+        )}
+      >
+        <ShieldCheck className="h-3 w-3" />
         {runbook.read_only_verified ? 'Read-only verified' : 'Unverified commands'}
-      </Badge>
+      </span>
     </div>
 
-    <div className="space-y-2 p-3.5">
+    <div className="space-y-3 p-4">
       <div>
-        <p className="text-[11px] font-medium text-fg">{runbook.title}</p>
-        {runbook.summary && <p className="mt-0.5 text-[10.5px] leading-snug text-fg-muted">{runbook.summary}</p>}
+        <p className="text-xs font-bold text-[#343C6A]">{runbook.title}</p>
+        {runbook.summary && <p className="mt-1 text-xs leading-relaxed text-[#718EBF]">{runbook.summary}</p>}
       </div>
 
       {runbook.steps.length > 0 && (
-        <ol className="list-decimal space-y-1 pl-4 text-[10.5px] text-fg-muted">
+        <ol className="list-decimal space-y-1 pl-4 text-xs text-[#718EBF]">
           {runbook.steps.map((step, index) => (
             <li key={index}>{step}</li>
           ))}
@@ -874,28 +907,28 @@ const RunbookBox: React.FC<{
       )}
 
       {runbook.commands.length > 0 && (
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           {runbook.commands.map((command, index) => (
-            <div key={`${command.command}-${index}`} className="overflow-hidden rounded-md border border-border bg-background">
-              <div className="flex items-center justify-between border-b border-border/70 bg-elevated/40 px-2 py-1">
-                <span className="flex items-center gap-1 font-mono text-[9.5px] text-fg-subtle">
-                  <FileCode2 className="h-2.5 w-2.5" />
+            <div key={`${command.command}-${index}`} className="overflow-hidden rounded-xl border border-[#E6EFF5] bg-[#F5F7FA]">
+              <div className="flex items-center justify-between border-b border-[#E6EFF5] bg-white px-3 py-1.5">
+                <span className="flex items-center gap-1.5 font-mono text-[10px] font-semibold text-[#718EBF]">
+                  <FileCode2 className="h-3 w-3 text-[#2D60FF]" />
                   {command.label} · {command.language}
                 </span>
                 <button
                   type="button"
                   onClick={() => onCopy(command.command)}
-                  className="flex items-center gap-1 rounded px-1 py-0.5 font-mono text-[9.5px] text-fg-subtle transition-colors hover:bg-muted hover:text-fg"
+                  className="flex items-center gap-1 rounded-lg border border-[#E6EFF5] bg-[#F5F7FA] px-2 py-0.5 font-mono text-[10px] font-bold text-[#343C6A] transition-colors hover:bg-[#E8EEFF] hover:text-[#2D60FF]"
                 >
-                  {copied === command.command ? <CheckCheck className="h-2.5 w-2.5 text-success" /> : <Copy className="h-2.5 w-2.5" />}
+                  {copied === command.command ? <CheckCheck className="h-3 w-3 text-emerald-600" /> : <Copy className="h-3 w-3" />}
                   {copied === command.command ? 'copied' : 'copy'}
                 </button>
               </div>
-              <pre className="overflow-x-auto px-2.5 py-1.5 font-mono text-[10.5px] leading-relaxed text-fg">
+              <pre className="overflow-x-auto p-3 font-mono text-[11px] leading-relaxed text-[#343C6A]">
                 <code>{command.command}</code>
               </pre>
               {command.description && (
-                <p className="border-t border-border/70 px-2.5 py-1 text-[9.5px] text-fg-subtle">
+                <p className="border-t border-[#E6EFF5] bg-white px-3 py-1.5 text-[10px] text-[#718EBF]">
                   {command.description}
                 </p>
               )}

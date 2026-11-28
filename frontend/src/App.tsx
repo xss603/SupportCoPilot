@@ -511,8 +511,8 @@ const Cockpit: React.FC = () => {
           )}
 
           {view === 'triage_queue' && (
-            <div className="flex h-full w-full">
-              <div className="h-full w-[380px] min-w-[320px] max-w-[440px] shrink-0">
+            <div className="flex h-full w-full min-h-0 bg-[#F5F7FA] p-3 gap-3 overflow-hidden">
+              <div className="h-full w-[380px] min-w-[320px] max-w-[420px] shrink-0">
                 <TriageQueue
                   issues={queueIssues}
                   duplicateAnchors={duplicateAnchors}
@@ -526,22 +526,24 @@ const Cockpit: React.FC = () => {
                   onStep={stepIssue}
                 />
               </div>
-              <SplitPaneWorkbench
-                issue={detailQuery.data}
-                isLoading={detailQuery.isLoading}
-                isError={detailQuery.isError}
-                onRetryDetail={() => void detailQuery.refetch()}
-                onApprove={(issueId, decision) => approve(issueId, decision)}
-                onReject={(issue) => {
-                  setRejectReason('');
-                  setRejectTarget(issue);
-                }}
-                onOpenCloneModal={(issue) => setCloneModalIssue(issue)}
-                onReTriage={(issueId) => reTriageMutation.mutate(issueId)}
-                onRetryAction={(actionId) => retryMutation.mutate(actionId)}
-                approving={approveMutation.isPending}
-                actionBusyId={retryMutation.variables ?? null}
-              />
+              <div className="h-full min-w-0 flex-1">
+                <SplitPaneWorkbench
+                  issue={detailQuery.data}
+                  isLoading={detailQuery.isLoading}
+                  isError={detailQuery.isError}
+                  onRetryDetail={() => void detailQuery.refetch()}
+                  onApprove={(issueId, decision) => approve(issueId, decision)}
+                  onReject={(issue) => {
+                    setRejectReason('');
+                    setRejectTarget(issue);
+                  }}
+                  onOpenCloneModal={(issue) => setCloneModalIssue(issue)}
+                  onReTriage={(issueId) => reTriageMutation.mutate(issueId)}
+                  onRetryAction={(actionId) => retryMutation.mutate(actionId)}
+                  approving={approveMutation.isPending}
+                  actionBusyId={retryMutation.variables ?? null}
+                />
+              </div>
             </div>
           )}
 

@@ -78,20 +78,25 @@ export const TriageQueue: React.FC<TriageQueueProps> = ({
   }, [onStep]);
 
   return (
-    <div className="flex h-full flex-col border-r border-border bg-background/40">
-      <div className="border-b border-border bg-panel/60 p-3">
-        <div className="mb-2.5 flex items-center justify-between">
-          <div className="flex items-center gap-1.5">
-            <Inbox className="h-3.5 w-3.5 text-accent" />
-            <span className="section-label">Triage Queue</span>
-            <span className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[9.5px] tabular-nums text-fg-muted">
+    <div className="flex h-full flex-col bg-white rounded-2xl shadow-[0_4px_24px_rgba(223,230,242,0.65)] border border-[#E6EFF5] overflow-hidden">
+      <div className="border-b border-[#E6EFF5] bg-white p-4">
+        <div className="mb-3 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="grid h-8 w-8 place-items-center rounded-xl bg-[#E8EEFF] text-[#2D60FF]">
+              <Inbox className="h-4 w-4" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-[#343C6A]">Triage Queue</h2>
+            </div>
+            <span className="rounded-full bg-[#E8EEFF] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#2D60FF]">
               {issues.length}
             </span>
           </div>
-          <div className="flex items-center gap-1 text-[9.5px] text-fg-subtle">
+          <div className="flex items-center gap-1.5 text-[10px] text-[#718EBF]">
+            <span className="font-medium">Navigate</span>
             <Kbd>J</Kbd>
             <Kbd>K</Kbd>
-            {isFetching && <span className="ml-1 h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />}
+            {isFetching && <span className="ml-1 h-2 w-2 animate-pulse rounded-full bg-[#2D60FF]" />}
           </div>
         </div>
 
@@ -105,10 +110,10 @@ export const TriageQueue: React.FC<TriageQueueProps> = ({
                 aria-pressed={active}
                 onClick={() => onStatusFilterChange(status)}
                 className={cn(
-                  'rounded-full px-3 py-1 text-[11px] font-semibold transition-all',
+                  'rounded-full px-3 py-1 text-[11px] font-semibold transition-all duration-150',
                   active
-                    ? 'bg-accent text-white shadow-sm'
-                    : 'bg-muted/60 text-fg-muted hover:bg-muted hover:text-fg'
+                    ? 'bg-[#2D60FF] text-white shadow-sm shadow-blue-500/25'
+                    : 'bg-[#F5F7FA] text-[#718EBF] hover:bg-[#E8EEFF] hover:text-[#2D60FF]'
                 )}
               >
                 {FILTER_LABELS[status] ?? status}
@@ -118,25 +123,27 @@ export const TriageQueue: React.FC<TriageQueueProps> = ({
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto bg-[#F5F7FA]/40 p-2.5">
         {isLoading && (
-          <div className="space-y-2 p-2.5">
+          <div className="space-y-2 p-1">
             {[0, 1, 2, 3].map((index) => (
-              <Skeleton key={index} className="h-16 w-full" />
+              <Skeleton key={index} className="h-20 w-full rounded-xl" />
             ))}
           </div>
         )}
 
         {!isLoading && issues.length === 0 && (
-          <EmptyState
-            icon={<Inbox className="h-6 w-6" />}
-            title="No issues match this filter"
-            description="New GitLab Issue Hooks and reconciled tickets appear here automatically."
-          />
+          <div className="p-6">
+            <EmptyState
+              icon={<Inbox className="h-8 w-8 text-[#718EBF]" />}
+              title="No issues match this filter"
+              description="New GitLab Issue Hooks and reconciled tickets appear here automatically."
+            />
+          </div>
         )}
 
         {!isLoading && issues.length > 0 && (
-          <ul className="divide-y divide-border/60">
+          <ul className="space-y-2">
             {issues.map((issue) => {
               const selected = issue.id === selectedIssueId;
               const anchorIid = duplicateAnchors?.[issue.iid];
@@ -151,24 +158,24 @@ export const TriageQueue: React.FC<TriageQueueProps> = ({
                     onDoubleClick={() => onStep(1)}
                     aria-current={selected ? 'true' : undefined}
                     className={cn(
-                      'group relative flex w-full flex-col gap-1.5 border-l-2 px-3 py-2.5 text-left transition-colors',
+                      'group relative flex w-full flex-col gap-2 rounded-xl p-3 text-left transition-all duration-150 border',
                       selected
-                        ? 'border-l-accent bg-accent/[0.08]'
+                        ? 'bg-[#F4F7FE] border-[#2D60FF] shadow-sm ring-1 ring-[#2D60FF]/20'
                         : isDuplicateCandidate
-                          ? 'border-l-pink/45 opacity-80 hover:bg-muted/50 hover:opacity-100'
-                          : 'border-l-transparent hover:bg-muted/50'
+                          ? 'bg-rose-50/50 border-rose-200/80 hover:bg-rose-50'
+                          : 'bg-white border-[#E6EFF5] hover:bg-[#F8FAFC] hover:border-[#CCDCE8] hover:shadow-sm'
                     )}
                   >
                     <div className="flex items-center gap-1.5">
                       {isDuplicateCandidate ? (
-                        <span className="rounded border border-pink/35 bg-pink/10 px-1.5 py-[1px] font-mono text-[9.5px] font-semibold text-pink">
+                        <span className="rounded-full bg-rose-100/70 px-2 py-0.5 font-mono text-[10px] font-bold text-rose-600">
                           dup of #{anchorIid}
                         </span>
                       ) : (
                         <span
                           className={cn(
-                            'font-mono text-[10px] font-semibold tabular-nums',
-                            selected ? 'text-accent' : 'text-fg-subtle'
+                            'font-mono text-[11px] font-bold tabular-nums',
+                            selected ? 'text-[#2D60FF]' : 'text-[#718EBF]'
                           )}
                         >
                           #{issue.iid}
@@ -186,27 +193,29 @@ export const TriageQueue: React.FC<TriageQueueProps> = ({
                       {issue.abstained && <Badge variant="danger" size="xs">abstained</Badge>}
                       <ChevronRight
                         className={cn(
-                          'ml-auto h-3 w-3 transition-transform',
-                          selected ? 'text-accent' : 'text-fg-subtle group-hover:translate-x-0.5'
+                          'ml-auto h-3.5 w-3.5 transition-transform duration-150',
+                          selected ? 'text-[#2D60FF] translate-x-0.5' : 'text-[#718EBF] group-hover:translate-x-1'
                         )}
                       />
                     </div>
 
-                    <div className="line-clamp-2 text-[12px] font-medium leading-snug text-fg">{issue.title}</div>
+                    <div className="line-clamp-2 text-[12.5px] font-semibold leading-snug text-[#343C6A]">
+                      {issue.title}
+                    </div>
 
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-fg-subtle">
-                      <span className="truncate">@{issue.author_username}</span>
-                      <span aria-hidden="true" className="text-border-strong">·</span>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10.5px] text-[#718EBF]">
+                      <span className="truncate font-medium">@{issue.author_username}</span>
+                      <span aria-hidden="true" className="text-slate-300">·</span>
                       <span className="tabular-nums">{formatRelative(issue.created_at)}</span>
                       {typeof issue.confidence === 'number' && (
                         <span
                           className={cn(
-                            'flex items-center gap-0.5 font-mono tabular-nums',
+                            'flex items-center gap-0.5 font-mono font-semibold tabular-nums',
                             issue.confidence >= 0.85
-                              ? 'text-success'
+                              ? 'text-emerald-600'
                               : issue.confidence >= 0.65
-                                ? 'text-warning'
-                                : 'text-danger'
+                                ? 'text-amber-600'
+                                : 'text-rose-600'
                           )}
                         >
                           <Sparkles className="h-2.5 w-2.5" />
@@ -214,22 +223,22 @@ export const TriageQueue: React.FC<TriageQueueProps> = ({
                         </span>
                       )}
                       {issue.component && (
-                        <span className="truncate rounded border border-border/70 bg-muted px-1 py-0.5 font-mono text-[9.5px] text-fg-muted">
+                        <span className="truncate rounded-md bg-[#F5F7FA] px-1.5 py-0.5 font-mono text-[9.5px] font-medium text-[#718EBF]">
                           {issue.component}
                         </span>
                       )}
                       {sla && (
                         <span
                           className={cn(
-                            'ml-auto flex items-center gap-1 font-mono text-[9.5px] tabular-nums',
+                            'ml-auto flex items-center gap-1 font-mono text-[10px] font-semibold tabular-nums',
                             sla.status === 'breached'
-                              ? 'text-danger'
+                              ? 'text-rose-600'
                               : sla.status === 'at_risk'
-                                ? 'text-warning'
-                                : 'text-fg-subtle'
+                                ? 'text-amber-600'
+                                : 'text-[#718EBF]'
                           )}
                         >
-                          <Timer className="h-2.5 w-2.5" />
+                          <Timer className="h-3 w-3" />
                           {sla.status === 'ok' ? formatCountdown(sla.remaining_seconds) : sla.status.toUpperCase()}
                         </span>
                       )}
@@ -242,9 +251,11 @@ export const TriageQueue: React.FC<TriageQueueProps> = ({
         )}
       </div>
 
-      <div className="border-t border-border bg-panel/60 px-3 py-2 text-[9.5px] text-fg-subtle">
-        <span className="font-mono tabular-nums text-fg-muted">{issues.length}</span> issues · SLA target P1 15m / P2
-        60m / P3 8h / P4 24h
+      <div className="border-t border-[#E6EFF5] bg-[#FAFCFE] px-4 py-2.5 text-[11px] text-[#718EBF] flex items-center justify-between">
+        <span className="font-medium">
+          <strong className="text-[#343C6A] font-bold tabular-nums">{issues.length}</strong> issues in queue
+        </span>
+        <span className="text-[10px] font-mono text-[#718EBF]">SLA: P1 15m · P2 1h · P3 8h · P4 24h</span>
       </div>
     </div>
   );
