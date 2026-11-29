@@ -4,6 +4,8 @@ import {
   BookOpen,
   Check,
   CheckCheck,
+  ChevronDown,
+  ChevronUp,
   Code,
   Copy,
   ExternalLink,
@@ -40,6 +42,7 @@ import { SafeMarkdown } from '../lib/markdown';
 import {
   Badge,
   Button,
+  Dialog,
   EmptyState,
   ErrorState,
   Kbd,
@@ -100,6 +103,8 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
   const [labels, setLabels] = React.useState<string[]>([]);
   const [tab, setTab] = React.useState('diagnosis');
   const [composerMode, setComposerMode] = React.useState<'edit' | 'diff' | 'preview'>('edit');
+  const [descExpanded, setDescExpanded] = React.useState(true);
+  const [isCommentModalOpen, setIsCommentModalOpen] = React.useState(false);
   const [showConfidenceBreakdown, setShowConfidenceBreakdown] = React.useState(false);
   const [copied, setCopied] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
@@ -229,7 +234,8 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
         openCloneRef.current(current);
       } else if (event.key.toLowerCase() === 'e') {
         event.preventDefault();
-        focusComposer();
+        setIsCommentModalOpen(true);
+        setTimeout(focusComposer, 60);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -391,12 +397,13 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
         </div>
       )}
 
-      {/* Body */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-2 bg-[#F5F7FA]">
-        {/* Left: original context */}
-        <div className="min-h-0 space-y-3.5 overflow-y-auto border-r border-[#E6EFF5] p-5">
+      {/* Body: Horizontal Issue Description on top, Solution Generation below */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-[#F5F7FA]">
+        {/* Horizontal Issue Description & Context Header (Top) */}
+        <div className="shrink-0 border-b border-[#E6EFF5] bg-white shadow-2xs">
+          {/* Potential duplicate banner if present */}
           {issue.duplicates.length > 0 && (
-            <div className="rounded-2xl border border-[#FFCCD3] bg-[#FFF0F2] p-4 shadow-xs">
+            <div className="border-b border-[#FFCCD3] bg-[#FFF0F2] px-5 py-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-1.5 text-xs font-bold text-rose-700">
                   <AlertTriangle className="h-4 w-4" /> Potential Duplicate / Related Issues Detected
@@ -405,11 +412,11 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
                   {issue.duplicates.length} match(es)
                 </span>
               </div>
-              <ul className="mt-2.5 space-y-2">
+              <ul className="mt-2 flex flex-wrap gap-2">
                 {issue.duplicates.map((duplicate) => (
                   <li
                     key={duplicate.id}
-                    className="flex items-center gap-2 rounded-xl border border-rose-200/60 bg-white px-3 py-2 shadow-xs"
+                    className="flex items-center gap-2 rounded-xl border border-rose-200/60 bg-white px-3 py-1.5 shadow-2xs"
                   >
                     <span className="font-mono text-xs font-bold tabular-nums text-rose-600">
                       #{duplicate.candidate_iid}
@@ -418,11 +425,11 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
                       href={duplicate.candidate_web_url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="min-w-0 flex-1 truncate text-xs font-semibold text-[#343C6A] hover:text-[#2D60FF]"
+                      className="max-w-xs truncate text-xs font-semibold text-[#343C6A] hover:text-[#2D60FF]"
                     >
                       {duplicate.candidate_title}
                     </a>
-                    <span className="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-700">
+                    <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-700">
                       {pct(duplicate.similarity_score)} match
                     </span>
                   </li>
@@ -431,56 +438,76 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
             </div>
           )}
 
-          <div className="rounded-2xl border border-[#E6EFF5] bg-white p-3.5 shadow-xs flex items-center gap-3">
-            <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#E8EEFF] text-xs font-bold text-[#2D60FF]">
-              {initials(issue.author_name || issue.author_username)}
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-xs font-bold text-[#343C6A]">
-                {issue.author_name || issue.author_username}
+          {/* Context bar with Author, Labels, Prompt-injection guard, and Description toggle */}
+          <div className="px-5 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-3 min-w-0">
+                {/* Author card */}
+                <div className="flex items-center gap-2">
+                  <div className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#E8EEFF] text-xs font-bold text-[#2D60FF]">
+                    {initials(issue.author_name || issue.author_username)}
+                  </div>
+                  <div className="flex items-center gap-1.5 text-xs">
+                    <span className="font-bold text-[#343C6A]">
+                      {issue.author_name || issue.author_username}
+                    </span>
+                    <span className="font-medium text-[#718EBF]">@{issue.author_username}</span>
+                  </div>
+                </div>
+
+                {/* Current labels */}
+                {issue.labels.length > 0 && (
+                  <div className="hidden sm:flex items-center gap-1.5 border-l border-[#E6EFF5] pl-3">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#718EBF]">
+                      Labels:
+                    </span>
+                    <div className="flex flex-wrap gap-1">
+                      {issue.labels.map((label) => (
+                        <span
+                          key={label}
+                          className="rounded-md border border-[#E6EFF5] bg-[#F5F7FA] px-2 py-0.5 font-mono text-[10.5px] font-medium text-[#343C6A]"
+                        >
+                          {label}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
-              <div className="text-[11px] font-medium text-[#718EBF]">@{issue.author_username}</div>
+
+              <div className="flex items-center gap-2.5 shrink-0">
+                <div className="hidden md:flex items-center gap-1.5 rounded-lg border border-emerald-200/80 bg-[#E7F7EF]/60 px-2.5 py-1 text-[10.5px] font-medium text-emerald-800">
+                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                  Prompt-injection sanitized · zero GitLab tool bindings
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setDescExpanded((v) => !v)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#E6EFF5] bg-[#F5F7FA] px-3 py-1 text-xs font-semibold text-[#343C6A] hover:bg-[#E8EEFF] hover:text-[#2D60FF] transition-colors"
+                  title={descExpanded ? 'Collapse issue description' : 'Expand issue description'}
+                >
+                  <span className="font-medium text-[#718EBF] text-[11px]">Issue description</span>
+                  {descExpanded ? (
+                    <ChevronUp className="h-3.5 w-3.5 text-[#2D60FF]" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5 text-[#2D60FF]" />
+                  )}
+                </button>
+              </div>
             </div>
-            {issue.labels.length > 0 && (
-              <div className="hidden shrink-0 font-mono text-[11px] text-[#718EBF] sm:block">
-                {issue.labels.length} labels
+
+            {/* Horizontal Issue Description Container */}
+            {descExpanded && (
+              <div className="mt-2.5 rounded-xl border border-[#E6EFF5] bg-[#F8FAFC] p-3.5 text-xs text-[#343C6A] max-h-44 overflow-y-auto leading-relaxed shadow-2xs">
+                <SafeMarkdown>{issue.description}</SafeMarkdown>
               </div>
             )}
           </div>
-
-          {issue.labels.length > 0 && (
-            <div className="space-y-1.5">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[#718EBF]">Current labels</span>
-              <div className="flex flex-wrap gap-1.5">
-                {issue.labels.map((label) => (
-                  <span key={label} className="rounded-lg border border-[#E6EFF5] bg-white px-2.5 py-1 font-mono text-[11px] font-medium text-[#343C6A] shadow-2xs">
-                    {label}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="space-y-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#718EBF]">Issue description</span>
-            <div className="rounded-2xl border border-[#E6EFF5] bg-white p-4 shadow-xs">
-              <SafeMarkdown>{issue.description}</SafeMarkdown>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between rounded-xl border border-emerald-200/80 bg-[#E7F7EF]/60 px-3 py-2 text-[11px] text-emerald-800">
-            <span className="flex items-center gap-1.5 font-medium">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-              Prompt-injection sanitized · zero GitLab tool bindings
-            </span>
-            <a href={issue.web_url} target="_blank" rel="noopener noreferrer" className="font-semibold text-emerald-700 hover:underline">
-              open #{issue.iid}
-            </a>
-          </div>
         </div>
 
-        {/* Right: workbench */}
-        <div className="flex min-h-0 flex-col bg-white overflow-hidden">
+        {/* Bottom: Solution Generation */}
+        <div className="flex min-h-0 flex-1 flex-col bg-white overflow-hidden">
           <div className="shrink-0 border-b border-[#E6EFF5] bg-white px-5 pt-3 pb-2.5">
             <Tabs
               ariaLabel="Workbench sections"
@@ -834,161 +861,42 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
             )}
           </div>
 
-          {/* Composer editor card */}
+          {/* Proposed comment preview card with button to open modal */}
           <div className="shrink-0 border-t border-[#E6EFF5] bg-white p-3.5">
-            <div className="overflow-hidden rounded-xl border border-[#E6EFF5] bg-white shadow-xs focus-within:border-[#2D60FF] focus-within:ring-2 focus-within:ring-[#2D60FF]/20 transition-all">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6EFF5] bg-[#FAFCFE] px-3.5 py-2">
-                <span className="text-[11px] font-bold text-[#343C6A] flex items-center gap-1.5">
-                  <Pencil className="h-3.5 w-3.5 text-[#2D60FF]" /> Proposed GitLab comment (editable)
-                </span>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {dirty && (
-                    <span className="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-700">
-                      ✨ edited — feeds golden examples
-                    </span>
-                  )}
-                  {dirty && (
-                    <Button variant="ghost" size="xs" onClick={() => setDraftReply(originalReply)} className="text-xs">
-                      <Trash2 className="h-2.5 w-2.5" /> Reset
-                    </Button>
-                  )}
-                  <div className="flex rounded-lg border border-[#E6EFF5] bg-[#F5F7FA] p-0.5">
-                    <button
-                      type="button"
-                      onClick={() => setComposerMode('edit')}
-                      className={cn(
-                        'rounded-md px-2 py-0.5 text-[10.5px] font-bold transition-all',
-                        composerMode === 'edit' ? 'bg-white text-[#2D60FF] shadow-2xs' : 'text-[#718EBF] hover:text-[#343C6A]'
-                      )}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setComposerMode('diff')}
-                      className={cn(
-                        'rounded-md px-2 py-0.5 text-[10.5px] font-bold transition-all flex items-center gap-1',
-                        composerMode === 'diff' ? 'bg-white text-[#2D60FF] shadow-2xs' : 'text-[#718EBF] hover:text-[#343C6A]'
-                      )}
-                    >
-                      <GitCompare className="h-2.5 w-2.5" /> Diff
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setComposerMode('preview')}
-                      className={cn(
-                        'rounded-md px-2 py-0.5 text-[10.5px] font-bold transition-all flex items-center gap-1',
-                        composerMode === 'preview' ? 'bg-white text-[#2D60FF] shadow-2xs' : 'text-[#718EBF] hover:text-[#343C6A]'
-                      )}
-                    >
-                      <Eye className="h-2.5 w-2.5" /> Preview
-                    </button>
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E6EFF5] bg-[#FAFCFE] p-3 shadow-2xs hover:border-[#CCDCE8] transition-all">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#E8EEFF] text-[#2D60FF]">
+                  <Pencil className="h-4 w-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-[#343C6A]">Proposed GitLab comment (editable)</span>
+                    {dirty ? (
+                      <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 font-mono text-[9.5px] font-bold text-amber-700">
+                        ✨ edited
+                      </span>
+                    ) : (
+                      <span className="rounded-full border border-[#E6EFF5] bg-white px-2 py-0.5 font-mono text-[9.5px] font-medium text-[#718EBF]">
+                        AI draft
+                      </span>
+                    )}
                   </div>
+                  <p className="truncate text-[11px] text-[#718EBF] mt-0.5 font-mono">
+                    {draftReply ? draftReply.split('\n')[0] : 'No comment drafted'}
+                  </p>
                 </div>
               </div>
 
-              {/* Formatting Toolbar */}
-              {composerMode === 'edit' && (
-                <div className="flex items-center gap-1 border-b border-[#E6EFF5] bg-[#FAFCFE]/70 px-3 py-1 text-xs">
-                  <button
-                    type="button"
-                    title="Bold (**text**)"
-                    onClick={() => insertFormatting('**', '**')}
-                    className="rounded px-2 py-0.5 font-bold text-[#343C6A] hover:bg-white hover:shadow-2xs transition-all"
-                  >
-                    B
-                  </button>
-                  <button
-                    type="button"
-                    title="Italic (*text*)"
-                    onClick={() => insertFormatting('*', '*')}
-                    className="rounded px-2 py-0.5 font-serif italic text-[#343C6A] hover:bg-white hover:shadow-2xs transition-all"
-                  >
-                    I
-                  </button>
-                  <button
-                    type="button"
-                    title="Inline Code (`code`)"
-                    onClick={() => insertFormatting('`', '`')}
-                    className="rounded px-2 py-0.5 font-mono text-[10.5px] text-[#343C6A] hover:bg-white hover:shadow-2xs transition-all"
-                  >
-                    &lt;/&gt;
-                  </button>
-                  <button
-                    type="button"
-                    title="Code Block"
-                    onClick={() => insertFormatting('```bash\n', '\n```')}
-                    className="rounded px-2 py-0.5 font-mono text-[10.5px] text-[#343C6A] hover:bg-white hover:shadow-2xs transition-all"
-                  >
-                    Block
-                  </button>
-                  {triage?.diagnostic_runbook?.commands && triage.diagnostic_runbook.commands.length > 0 && (
-                    <button
-                      type="button"
-                      title="Append Diagnostic Runbook Commands"
-                      onClick={() => {
-                        const runbookSnippet = `\n\n#### Diagnostic Commands:\n\`\`\`bash\n${triage.diagnostic_runbook!.commands.map((c) => `# ${c.label}\n${c.command}`).join('\n\n')}\n\`\`\``;
-                        setDraftReply((prev) => prev + runbookSnippet);
-                      }}
-                      className="ml-auto inline-flex items-center gap-1 rounded-lg border border-[#E6EFF5] bg-white px-2 py-0.5 text-[10px] font-bold text-[#2D60FF] hover:bg-[#E8EEFF] shadow-2xs transition-all"
-                    >
-                      <Terminal className="h-3 w-3" /> + Insert Runbook
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {composerMode === 'preview' && (
-                <div className="max-h-44 overflow-y-auto p-3.5 text-xs text-[#343C6A]">
-                  <SafeMarkdown>{draftReply}</SafeMarkdown>
-                </div>
-              )}
-
-              {composerMode === 'diff' && (
-                <div className="max-h-44 overflow-y-auto p-3.5 font-mono text-xs leading-relaxed space-y-1">
-                  {draftReply.trim() === originalReply.trim() ? (
-                    <div className="p-4 text-center">
-                      <p className="text-xs font-semibold text-[#343C6A]">Draft matches original AI suggestion</p>
-                      <p className="mt-1 text-[11px] text-[#718EBF]">Switch to 'Edit' mode and make modifications to review additions and removals.</p>
-                    </div>
-                  ) : (
-                    <>
-                      <div className="mb-2 flex items-center justify-between border-b border-[#E6EFF5] pb-1 text-[10.5px] font-semibold text-[#718EBF]">
-                        <span className="text-emerald-700">+ Human additions</span>
-                        <span className="text-rose-700">- Original AI removals</span>
-                      </div>
-                      {draftReply.split('\n').map((line, idx) => {
-                        const inOrig = originalReply.split('\n').includes(line);
-                        if (inOrig) {
-                          return <div key={`diff-c-${idx}`} className="text-[#343C6A] pl-3">{line || ' '}</div>;
-                        }
-                        return (
-                          <div key={`diff-c-${idx}`} className="rounded bg-emerald-50 px-2 py-0.5 text-emerald-800 border-l-2 border-emerald-500">
-                            + {line}
-                          </div>
-                        );
-                      })}
-                      {originalReply.split('\n').filter((l) => !draftReply.split('\n').includes(l)).map((line, idx) => (
-                        <div key={`diff-d-${idx}`} className="rounded bg-rose-50 px-2 py-0.5 text-rose-700 line-through border-l-2 border-rose-400 opacity-75">
-                          - {line}
-                        </div>
-                      ))}
-                    </>
-                  )}
-                </div>
-              )}
-
-              {composerMode === 'edit' && (
-                <textarea
-                  ref={composerRef}
-                  value={draftReply}
-                  onChange={(event) => setDraftReply(event.target.value)}
-                  rows={5}
-                  placeholder="Draft AI resolution reply..."
-                  aria-label="Draft AI resolution reply"
-                  className="w-full resize-y border-0 bg-transparent px-3.5 py-2.5 font-mono text-xs leading-relaxed text-[#343C6A] placeholder:text-[#718EBF]/60 focus:outline-none"
-                />
-              )}
+              <div className="flex shrink-0 items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="xs"
+                  onClick={() => setIsCommentModalOpen(true)}
+                  className="rounded-xl border border-[#2D60FF]/30 bg-[#E8EEFF] font-semibold text-[#2D60FF] hover:bg-[#2D60FF] hover:text-white transition-all px-3 py-1.5 shadow-2xs"
+                >
+                  <Pencil className="h-3 w-3" /> Edit in Modal <Kbd className="ml-1">E</Kbd>
+                </Button>
+              </div>
             </div>
           </div>
 
@@ -1049,6 +957,217 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Proposed GitLab comment (editable) Modal */}
+      <Dialog
+        open={isCommentModalOpen}
+        onClose={() => setIsCommentModalOpen(false)}
+        title="Proposed GitLab comment (editable)"
+        description={`Review and edit the proposed resolution comment for GitLab #${issue.iid}. Human edits automatically generate golden examples for future similar issues.`}
+        size="lg"
+        footer={
+          <div className="flex w-full items-center justify-between">
+            <div className="flex items-center gap-2 text-xs text-[#718EBF]">
+              <span><Kbd>Esc</Kbd> to close</span>
+              {dirty && (
+                <span className="text-amber-600 font-semibold">
+                  ✨ Feeds golden examples on approve
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setIsCommentModalOpen(false)}
+              >
+                Close
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => setIsCommentModalOpen(false)}
+                className="bg-[#2D60FF] text-white hover:bg-blue-700 rounded-xl px-4 font-bold text-xs"
+              >
+                Done Editing
+              </Button>
+            </div>
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          {/* Modal Toolbar: Status, Reset, Mode Switcher */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#E6EFF5] bg-[#FAFCFE] px-3.5 py-2">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold text-[#343C6A] flex items-center gap-1.5">
+                <Pencil className="h-3.5 w-3.5 text-[#2D60FF]" /> Comment Composer
+              </span>
+              {dirty && (
+                <span className="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-700">
+                  ✨ edited — feeds golden examples
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              {dirty && (
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  onClick={() => setDraftReply(originalReply)}
+                  className="text-xs text-rose-600 hover:text-rose-700"
+                >
+                  <Trash2 className="h-2.5 w-2.5" /> Reset
+                </Button>
+              )}
+              <div className="flex rounded-lg border border-[#E6EFF5] bg-[#F5F7FA] p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setComposerMode('edit')}
+                  className={cn(
+                    'rounded-md px-2.5 py-1 text-xs font-bold transition-all',
+                    composerMode === 'edit'
+                      ? 'bg-white text-[#2D60FF] shadow-2xs'
+                      : 'text-[#718EBF] hover:text-[#343C6A]'
+                  )}
+                >
+                  Edit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setComposerMode('diff')}
+                  className={cn(
+                    'rounded-md px-2.5 py-1 text-xs font-bold transition-all flex items-center gap-1',
+                    composerMode === 'diff'
+                      ? 'bg-white text-[#2D60FF] shadow-2xs'
+                      : 'text-[#718EBF] hover:text-[#343C6A]'
+                  )}
+                >
+                  <GitCompare className="h-3 w-3" /> Diff
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setComposerMode('preview')}
+                  className={cn(
+                    'rounded-md px-2.5 py-1 text-xs font-bold transition-all flex items-center gap-1',
+                    composerMode === 'preview'
+                      ? 'bg-white text-[#2D60FF] shadow-2xs'
+                      : 'text-[#718EBF] hover:text-[#343C6A]'
+                  )}
+                >
+                  <Eye className="h-3 w-3" /> Preview
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Formatting Toolbar */}
+          {composerMode === 'edit' && (
+            <div className="flex items-center gap-1 rounded-xl border border-[#E6EFF5] bg-[#FAFCFE]/70 px-3 py-1.5 text-xs">
+              <button
+                type="button"
+                title="Bold (**text**)"
+                onClick={() => insertFormatting('**', '**')}
+                className="rounded px-2.5 py-1 font-bold text-[#343C6A] hover:bg-white hover:shadow-2xs transition-all"
+              >
+                B
+              </button>
+              <button
+                type="button"
+                title="Italic (*text*)"
+                onClick={() => insertFormatting('*', '*')}
+                className="rounded px-2.5 py-1 font-serif italic text-[#343C6A] hover:bg-white hover:shadow-2xs transition-all"
+              >
+                I
+              </button>
+              <button
+                type="button"
+                title="Inline Code (`code`)"
+                onClick={() => insertFormatting('`', '`')}
+                className="rounded px-2.5 py-1 font-mono text-xs text-[#343C6A] hover:bg-white hover:shadow-2xs transition-all"
+              >
+                &lt;/&gt;
+              </button>
+              <button
+                type="button"
+                title="Code Block"
+                onClick={() => insertFormatting('```bash\n', '\n```')}
+                className="rounded px-2.5 py-1 font-mono text-xs text-[#343C6A] hover:bg-white hover:shadow-2xs transition-all"
+              >
+                Block
+              </button>
+              {triage?.diagnostic_runbook?.commands && triage.diagnostic_runbook.commands.length > 0 && (
+                <button
+                  type="button"
+                  title="Append Diagnostic Runbook Commands"
+                  onClick={() => {
+                    const runbookSnippet = `\n\n#### Diagnostic Commands:\n\`\`\`bash\n${triage.diagnostic_runbook!.commands.map((c) => `# ${c.label}\n${c.command}`).join('\n\n')}\n\`\`\``;
+                    setDraftReply((prev) => prev + runbookSnippet);
+                  }}
+                  className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-[#E6EFF5] bg-white px-2.5 py-1 text-xs font-bold text-[#2D60FF] hover:bg-[#E8EEFF] shadow-2xs transition-all"
+                >
+                  <Terminal className="h-3.5 w-3.5" /> + Insert Runbook
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Modal Editor / Diff / Preview Container */}
+          <div className="rounded-xl border border-[#E6EFF5] bg-white overflow-hidden shadow-2xs">
+            {composerMode === 'edit' && (
+              <textarea
+                ref={composerRef}
+                value={draftReply}
+                onChange={(event) => setDraftReply(event.target.value)}
+                rows={12}
+                placeholder="Draft AI resolution reply..."
+                aria-label="Draft AI resolution reply"
+                className="w-full resize-y border-0 bg-transparent p-3.5 font-mono text-xs leading-relaxed text-[#343C6A] placeholder:text-[#718EBF]/60 focus:outline-none min-h-[260px]"
+              />
+            )}
+
+            {composerMode === 'preview' && (
+              <div className="min-h-[260px] max-h-[420px] overflow-y-auto p-4 text-xs text-[#343C6A] leading-relaxed">
+                <SafeMarkdown>{draftReply}</SafeMarkdown>
+              </div>
+            )}
+
+            {composerMode === 'diff' && (
+              <div className="min-h-[260px] max-h-[420px] overflow-y-auto p-4 font-mono text-xs leading-relaxed space-y-1">
+                {draftReply.trim() === originalReply.trim() ? (
+                  <div className="py-12 text-center">
+                    <p className="text-xs font-semibold text-[#343C6A]">Draft matches original AI suggestion</p>
+                    <p className="mt-1 text-[11px] text-[#718EBF]">Switch to 'Edit' mode and make modifications to review additions and removals.</p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="mb-2 flex items-center justify-between border-b border-[#E6EFF5] pb-1.5 text-[10.5px] font-semibold text-[#718EBF]">
+                      <span className="text-emerald-700">+ Human additions</span>
+                      <span className="text-rose-700">- Original AI removals</span>
+                    </div>
+                    {draftReply.split('\n').map((line, idx) => {
+                      const inOrig = originalReply.split('\n').includes(line);
+                      if (inOrig) {
+                        return <div key={`diff-c-${idx}`} className="text-[#343C6A] pl-3">{line || ' '}</div>;
+                      }
+                      return (
+                        <div key={`diff-c-${idx}`} className="rounded bg-emerald-50 px-2 py-0.5 text-emerald-800 border-l-2 border-emerald-500">
+                          + {line}
+                        </div>
+                      );
+                    })}
+                    {originalReply.split('\n').filter((l) => !draftReply.split('\n').includes(l)).map((line, idx) => (
+                      <div key={`diff-d-${idx}`} className="rounded bg-rose-50 px-2 py-0.5 text-rose-700 line-through border-l-2 border-rose-400 opacity-75">
+                        - {line}
+                      </div>
+                    ))}
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </Dialog>
     </div>
   );
 };

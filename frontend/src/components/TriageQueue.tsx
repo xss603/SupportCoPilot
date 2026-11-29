@@ -168,7 +168,7 @@ export const TriageQueue: React.FC<TriageQueueProps> = ({
           </div>
         )}
 
-        {!isLoading && displayIssues.length === 0 && (
+        {!isLoading && (displayIssues.length === 0 || issues.length === 0) && (
           <div className="p-6">
             <EmptyState
               icon={<Inbox className="h-8 w-8 text-[#718EBF]" />}
