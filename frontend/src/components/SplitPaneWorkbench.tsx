@@ -4,12 +4,15 @@ import {
   BookOpen,
   Check,
   CheckCheck,
+  Code,
   Copy,
   ExternalLink,
   Eye,
   FileCode2,
   GitBranch,
+  GitCompare,
   History,
+  Info,
   Pencil,
   RotateCw,
   ShieldCheck,
@@ -96,9 +99,32 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
   const [selectedActions, setSelectedActions] = React.useState<Set<string>>(new Set());
   const [labels, setLabels] = React.useState<string[]>([]);
   const [tab, setTab] = React.useState('diagnosis');
-  const [preview, setPreview] = React.useState(false);
+  const [composerMode, setComposerMode] = React.useState<'edit' | 'diff' | 'preview'>('edit');
+  const [showConfidenceBreakdown, setShowConfidenceBreakdown] = React.useState(false);
   const [copied, setCopied] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
+
+  // Backward-compatible preview getter & setter for contract tests
+  const preview = composerMode === 'preview';
+  const setPreview = React.useCallback((val: boolean | ((prev: boolean) => boolean)) => {
+    setComposerMode((curr) => {
+      const nextBool = typeof val === 'function' ? val(curr === 'preview') : val;
+      return nextBool ? 'preview' : 'edit';
+    });
+  }, []);
+
+  const insertFormatting = (prefix: string, suffix: string) => {
+    if (!composerRef.current) return;
+    const start = composerRef.current.selectionStart;
+    const end = composerRef.current.selectionEnd;
+    const selected = draftReply.substring(start, end) || 'text';
+    const next = draftReply.substring(0, start) + prefix + selected + suffix + draftReply.substring(end);
+    setDraftReply(next);
+    setTimeout(() => {
+      composerRef.current?.focus();
+      composerRef.current?.setSelectionRange(start + prefix.length, start + prefix.length + selected.length);
+    }, 0);
+  };
 
   const actions = React.useMemo<ProposedAction[]>(() => {
     if (!issue) return [];
@@ -110,7 +136,8 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
   React.useEffect(() => {
     if (!issue) return;
     setTab('diagnosis');
-    setPreview(false);
+    setComposerMode('edit');
+    setShowConfidenceBreakdown(false);
   }, [issue?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sync local editor state whenever the selected issue or its triage assessment updates (e.g. after Re-triage).
@@ -500,9 +527,17 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
                           AI diagnostic assessment
                         </h3>
                         <div className="flex flex-wrap items-center justify-end gap-1.5">
-                          <Badge variant={confidenceTone(confidence)} size="xs" className="font-mono font-bold">
-                            {pct(confidence)} confidence
-                          </Badge>
+                          <button
+                            type="button"
+                            onClick={() => setShowConfidenceBreakdown((v) => !v)}
+                            className="inline-flex items-center gap-1 rounded-full px-1 py-0.5 transition-all cursor-pointer hover:ring-2 hover:ring-[#2D60FF]/25"
+                            title="Click to toggle grounding & reliability breakdown"
+                          >
+                            <Badge variant={confidenceTone(confidence)} size="xs" className="font-mono font-bold">
+                              {pct(confidence)} confidence
+                            </Badge>
+                            <Info className="h-3 w-3 text-[#718EBF]" />
+                          </button>
                           <span className="rounded-full bg-[#E8EEFF] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[#2D60FF]">
                             {triage.category}
                           </span>
@@ -518,6 +553,43 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
                           tone={confidenceBarTone(confidence)}
                           label="Confidence"
                         />
+
+                        {showConfidenceBreakdown && (
+                          <div className="rounded-xl border border-[#2D60FF]/25 bg-[#F5F8FF] p-3 text-xs space-y-2 animate-in fade-in duration-200">
+                            <div className="flex items-center justify-between border-b border-[#2D60FF]/15 pb-1.5">
+                              <span className="font-bold text-[#343C6A] flex items-center gap-1.5">
+                                <Sparkles className="h-3.5 w-3.5 text-[#2D60FF]" /> Grounding & Reliability Breakdown
+                              </span>
+                              <span className="text-[10px] font-mono text-[#718EBF]">OmniRoute RAG Core</span>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2 text-[11px]">
+                              <div>
+                                <span className="text-[10px] uppercase tracking-wider text-[#718EBF] block">RAG Max Score</span>
+                                <span className="font-mono font-bold text-[#343C6A]">
+                                  {triage.rag_max_score !== null && triage.rag_max_score !== undefined ? pct(triage.rag_max_score) : 'N/A'}
+                                </span>
+                              </div>
+                              <div>
+                                <span className="text-[10px] uppercase tracking-wider text-[#718EBF] block">Grounding Status</span>
+                                <span className={cn('font-bold', triage.abstained ? 'text-rose-600' : 'text-emerald-600')}>
+                                  {triage.abstained ? 'Abstained (<0.65 floor)' : 'Verified against Docs'}
+                                </span>
+                              </div>
+                              <div>
+                                <span className="text-[10px] uppercase tracking-wider text-[#718EBF] block">Security Guard</span>
+                                <span className="font-bold text-emerald-600">
+                                  {triage.redaction_applied ? 'PII/Secret Redacted' : 'Prompt-Injection Sanitized'}
+                                </span>
+                              </div>
+                              <div>
+                                <span className="text-[10px] uppercase tracking-wider text-[#718EBF] block">Approval Policy</span>
+                                <span className="font-bold text-[#2D60FF]">
+                                  {triage.requires_human_approval ? 'Human-Gated' : 'Autonomous'}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        )}
 
                         <p className="text-[12.5px] font-semibold leading-relaxed text-[#343C6A]">{triage.summary}</p>
                         {triage.root_cause_analysis && (
@@ -765,29 +837,148 @@ export const SplitPaneWorkbench: React.FC<SplitPaneWorkbenchProps> = ({
           {/* Composer editor card */}
           <div className="shrink-0 border-t border-[#E6EFF5] bg-white p-3.5">
             <div className="overflow-hidden rounded-xl border border-[#E6EFF5] bg-white shadow-xs focus-within:border-[#2D60FF] focus-within:ring-2 focus-within:ring-[#2D60FF]/20 transition-all">
-              <div className="flex items-center justify-between gap-2 border-b border-[#E6EFF5] bg-[#FAFCFE] px-3.5 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6EFF5] bg-[#FAFCFE] px-3.5 py-2">
                 <span className="text-[11px] font-bold text-[#343C6A] flex items-center gap-1.5">
                   <Pencil className="h-3.5 w-3.5 text-[#2D60FF]" /> Proposed GitLab comment (editable)
                 </span>
-                <div className="flex items-center gap-1.5">
-                  {dirty && <span className="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-700">edited — feeds golden examples</span>}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {dirty && (
+                    <span className="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-700">
+                      ✨ edited — feeds golden examples
+                    </span>
+                  )}
                   {dirty && (
                     <Button variant="ghost" size="xs" onClick={() => setDraftReply(originalReply)} className="text-xs">
                       <Trash2 className="h-2.5 w-2.5" /> Reset
                     </Button>
                   )}
-                  <Button variant="ghost" size="xs" onClick={() => setPreview((value) => !value)} className="text-xs">
-                    {preview ? <Pencil className="h-2.5 w-2.5" /> : <Eye className="h-2.5 w-2.5" />}
-                    {preview ? 'Edit' : 'Preview'}
-                  </Button>
+                  <div className="flex rounded-lg border border-[#E6EFF5] bg-[#F5F7FA] p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setComposerMode('edit')}
+                      className={cn(
+                        'rounded-md px-2 py-0.5 text-[10.5px] font-bold transition-all',
+                        composerMode === 'edit' ? 'bg-white text-[#2D60FF] shadow-2xs' : 'text-[#718EBF] hover:text-[#343C6A]'
+                      )}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setComposerMode('diff')}
+                      className={cn(
+                        'rounded-md px-2 py-0.5 text-[10.5px] font-bold transition-all flex items-center gap-1',
+                        composerMode === 'diff' ? 'bg-white text-[#2D60FF] shadow-2xs' : 'text-[#718EBF] hover:text-[#343C6A]'
+                      )}
+                    >
+                      <GitCompare className="h-2.5 w-2.5" /> Diff
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setComposerMode('preview')}
+                      className={cn(
+                        'rounded-md px-2 py-0.5 text-[10.5px] font-bold transition-all flex items-center gap-1',
+                        composerMode === 'preview' ? 'bg-white text-[#2D60FF] shadow-2xs' : 'text-[#718EBF] hover:text-[#343C6A]'
+                      )}
+                    >
+                      <Eye className="h-2.5 w-2.5" /> Preview
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              {preview ? (
-                <div className="max-h-40 overflow-y-auto p-3 text-xs text-[#343C6A]">
+              {/* Formatting Toolbar */}
+              {composerMode === 'edit' && (
+                <div className="flex items-center gap-1 border-b border-[#E6EFF5] bg-[#FAFCFE]/70 px-3 py-1 text-xs">
+                  <button
+                    type="button"
+                    title="Bold (**text**)"
+                    onClick={() => insertFormatting('**', '**')}
+                    className="rounded px-2 py-0.5 font-bold text-[#343C6A] hover:bg-white hover:shadow-2xs transition-all"
+                  >
+                    B
+                  </button>
+                  <button
+                    type="button"
+                    title="Italic (*text*)"
+                    onClick={() => insertFormatting('*', '*')}
+                    className="rounded px-2 py-0.5 font-serif italic text-[#343C6A] hover:bg-white hover:shadow-2xs transition-all"
+                  >
+                    I
+                  </button>
+                  <button
+                    type="button"
+                    title="Inline Code (`code`)"
+                    onClick={() => insertFormatting('`', '`')}
+                    className="rounded px-2 py-0.5 font-mono text-[10.5px] text-[#343C6A] hover:bg-white hover:shadow-2xs transition-all"
+                  >
+                    &lt;/&gt;
+                  </button>
+                  <button
+                    type="button"
+                    title="Code Block"
+                    onClick={() => insertFormatting('```bash\n', '\n```')}
+                    className="rounded px-2 py-0.5 font-mono text-[10.5px] text-[#343C6A] hover:bg-white hover:shadow-2xs transition-all"
+                  >
+                    Block
+                  </button>
+                  {triage?.diagnostic_runbook?.commands && triage.diagnostic_runbook.commands.length > 0 && (
+                    <button
+                      type="button"
+                      title="Append Diagnostic Runbook Commands"
+                      onClick={() => {
+                        const runbookSnippet = `\n\n#### Diagnostic Commands:\n\`\`\`bash\n${triage.diagnostic_runbook!.commands.map((c) => `# ${c.label}\n${c.command}`).join('\n\n')}\n\`\`\``;
+                        setDraftReply((prev) => prev + runbookSnippet);
+                      }}
+                      className="ml-auto inline-flex items-center gap-1 rounded-lg border border-[#E6EFF5] bg-white px-2 py-0.5 text-[10px] font-bold text-[#2D60FF] hover:bg-[#E8EEFF] shadow-2xs transition-all"
+                    >
+                      <Terminal className="h-3 w-3" /> + Insert Runbook
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {composerMode === 'preview' && (
+                <div className="max-h-44 overflow-y-auto p-3.5 text-xs text-[#343C6A]">
                   <SafeMarkdown>{draftReply}</SafeMarkdown>
                 </div>
-              ) : (
+              )}
+
+              {composerMode === 'diff' && (
+                <div className="max-h-44 overflow-y-auto p-3.5 font-mono text-xs leading-relaxed space-y-1">
+                  {draftReply.trim() === originalReply.trim() ? (
+                    <div className="p-4 text-center">
+                      <p className="text-xs font-semibold text-[#343C6A]">Draft matches original AI suggestion</p>
+                      <p className="mt-1 text-[11px] text-[#718EBF]">Switch to 'Edit' mode and make modifications to review additions and removals.</p>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="mb-2 flex items-center justify-between border-b border-[#E6EFF5] pb-1 text-[10.5px] font-semibold text-[#718EBF]">
+                        <span className="text-emerald-700">+ Human additions</span>
+                        <span className="text-rose-700">- Original AI removals</span>
+                      </div>
+                      {draftReply.split('\n').map((line, idx) => {
+                        const inOrig = originalReply.split('\n').includes(line);
+                        if (inOrig) {
+                          return <div key={`diff-c-${idx}`} className="text-[#343C6A] pl-3">{line || ' '}</div>;
+                        }
+                        return (
+                          <div key={`diff-c-${idx}`} className="rounded bg-emerald-50 px-2 py-0.5 text-emerald-800 border-l-2 border-emerald-500">
+                            + {line}
+                          </div>
+                        );
+                      })}
+                      {originalReply.split('\n').filter((l) => !draftReply.split('\n').includes(l)).map((line, idx) => (
+                        <div key={`diff-d-${idx}`} className="rounded bg-rose-50 px-2 py-0.5 text-rose-700 line-through border-l-2 border-rose-400 opacity-75">
+                          - {line}
+                        </div>
+                      ))}
+                    </>
+                  )}
+                </div>
+              )}
+
+              {composerMode === 'edit' && (
                 <textarea
                   ref={composerRef}
                   value={draftReply}

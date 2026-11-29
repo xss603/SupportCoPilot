@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertCircle, CheckCircle, ChevronRight, Clock, Inbox, Sparkles, Timer } from 'lucide-react';
+import { AlertCircle, CheckCircle, ChevronRight, Clock, Inbox, Search, Sparkles, Timer } from 'lucide-react';
 import { cn, formatCountdown, formatRelative, pct, priorityTone, statusTone } from '../lib/utils';
 import { Badge, EmptyState, Kbd, Skeleton } from './ui';
 import type { IssueListItem } from '../types';
@@ -46,6 +46,20 @@ export const TriageQueue: React.FC<TriageQueueProps> = ({
   isFetching,
   onStep,
 }) => {
+  const [searchQuery, setSearchQuery] = React.useState('');
+
+  const displayIssues = React.useMemo(() => {
+    if (!searchQuery.trim()) return issues;
+    const q = searchQuery.toLowerCase().trim();
+    return issues.filter(
+      (issue) =>
+        issue.title.toLowerCase().includes(q) ||
+        String(issue.iid).includes(q) ||
+        issue.author_username.toLowerCase().includes(q) ||
+        (issue.component || '').toLowerCase().includes(q)
+    );
+  }, [issues, searchQuery]);
+
   // J / K queue navigation. Guarded so typing in inputs, textareas, selects or
   // contentEditable surfaces never moves the selection out from under the user.
   React.useEffect(() => {
@@ -121,6 +135,28 @@ export const TriageQueue: React.FC<TriageQueueProps> = ({
             );
           })}
         </div>
+
+        {/* Real-time search filter */}
+        <div className="relative mt-3">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#718EBF]" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Filter queue by title, #iid, author..."
+            className="w-full rounded-xl border border-[#E6EFF5] bg-[#F5F7FA] pl-8 pr-7 py-1.5 text-xs text-[#343C6A] placeholder:text-[#718EBF]/60 focus:border-[#2D60FF] focus:bg-white focus:outline-none transition-all"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-[#718EBF] hover:text-[#343C6A]"
+              title="Clear search"
+            >
+              ×
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto bg-[#F5F7FA]/40 p-2.5">
@@ -132,7 +168,7 @@ export const TriageQueue: React.FC<TriageQueueProps> = ({
           </div>
         )}
 
-        {!isLoading && issues.length === 0 && (
+        {!isLoading && displayIssues.length === 0 && (
           <div className="p-6">
             <EmptyState
               icon={<Inbox className="h-8 w-8 text-[#718EBF]" />}
@@ -142,9 +178,9 @@ export const TriageQueue: React.FC<TriageQueueProps> = ({
           </div>
         )}
 
-        {!isLoading && issues.length > 0 && (
+        {!isLoading && displayIssues.length > 0 && (
           <ul className="space-y-2">
-            {issues.map((issue) => {
+            {displayIssues.map((issue) => {
               const selected = issue.id === selectedIssueId;
               const anchorIid = duplicateAnchors?.[issue.iid];
               const isDuplicateCandidate = anchorIid !== undefined;
